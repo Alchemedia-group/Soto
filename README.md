@@ -30,6 +30,10 @@ Guarda tus servicios con precio e IVA (Ajustes → Catálogo, o el botón "Guard
 presupuesto/factura). Al escribir en una línea aparecen sugerencias; al elegir una se rellenan precio e IVA y solo hay que
 poner la cantidad.
 
+**Cambiar un precio cuando quieras:** el catálogo se edita en cualquier momento y solo afecta a lo nuevo. Desde el propio
+artículo, "Revisar y aplicar el precio actual" muestra los borradores y presupuestos sin responder que aún llevan el precio
+antiguo, y lo aplica a los que marques. Las facturas emitidas y los presupuestos ya respondidos nunca se tocan.
+
 ## Datos compartidos entre móvil y ordenador
 
 Los datos viven en Supabase (proyecto `soto-instalaciones`, esquema en `supabase/migrations/`) y se sincronizan al editar,

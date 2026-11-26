@@ -195,6 +195,19 @@ export function saveLineToCatalog(line: Pick<Line, "description" | "price" | "va
   return addCatalogItem({ name, price: line.price, vat: line.vat });
 }
 
+/** Copy the catalog item's current price + IVA onto the chosen document lines. Returns how many lines changed. */
+export function applyCatalogPriceToLines(item: Pick<CatalogItem, "price" | "vat">, picks: { docId: string; lineId: string }[]): number {
+  const byDoc = new Map<string, Set<string>>();
+  picks.forEach((p) => byDoc.set(p.docId, (byDoc.get(p.docId) ?? new Set()).add(p.lineId)));
+  let n = 0;
+  byDoc.forEach((ids, docId) => {
+    const d = get().docs.find((x) => x.id === docId);
+    if (!d) return;
+    updateDoc(docId, { lines: d.lines.map((l) => (ids.has(l.id) ? (n++, { ...l, price: item.price, vat: item.vat }) : l)) });
+  });
+  return n;
+}
+
 export function bumpCatalogUse(id: string) {
   const it = get().catalog.find((c) => c.id === id);
   if (it) updateCatalogItem(id, { uses: it.uses + 1 });

@@ -5,6 +5,7 @@ import { money, norm } from "@/lib/format";
 import { CATEGORIES, type CatalogItem } from "@/lib/types";
 import { NumInput } from "@/components/NumInput";
 import { Icon } from "@/components/Icon";
+import { ApplyPrice } from "@/components/ApplyPrice";
 
 export default function Catalogo() {
   const { ready, catalog } = useStore();
@@ -32,7 +33,7 @@ export default function Catalogo() {
       </div>
 
       <div className="note">
-        <strong>Cambiar un precio solo afecta a lo nuevo.</strong> Los presupuestos y facturas que ya has creado conservan el precio con el que se hicieron; el nuevo precio se usa a partir del siguiente documento.
+        <strong>Cambiar un precio solo afecta a lo nuevo.</strong> Los presupuestos y facturas que ya has creado conservan el precio con el que se hicieron; el nuevo precio se usa a partir del siguiente documento. Si quieres, desde el propio artículo puedes aplicarlo también a tus borradores y presupuestos sin respuesta.
       </div>
 
       <input placeholder="Buscar…" aria-label="Buscar en el catálogo" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -91,7 +92,8 @@ function Editor({ item, onDone }: { item: CatalogItem; onDone: () => void }) {
           <option value="">Sin clasificar</option>
           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select></div>
-      <div className="muted" style={{ fontSize: ".85rem" }}>Los cambios se aplican a los documentos nuevos. Los ya creados no cambian.</div>
+      <div className="muted" style={{ fontSize: ".85rem" }}>Los cambios se aplican a los documentos nuevos. Los ya creados conservan su precio, salvo que lo apliques abajo.</div>
+      <ApplyPrice item={item} />
       <div className="row between">
         <button className="btn danger sm" onClick={() => { if (confirm(`¿Quitar “${item.name}” del catálogo? Los documentos ya creados no cambian.`)) deleteCatalogItem(item.id); }}>Eliminar</button>
         <button className="btn primary sm" onClick={onDone}>Hecho</button>
