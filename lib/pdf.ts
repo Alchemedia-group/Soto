@@ -1,6 +1,7 @@
 import type { jsPDF } from "jspdf";
 import type { Client, Doc, Settings } from "./types";
 import { addDays, totals } from "./format";
+import { balanceOf, depositAmount, depositPct, isFullyPaid, paidOf, payRows } from "./payments";
 import { dateL, docFileLabel, langOf, lineText, moneyL, notesText, numL, words } from "./i18n";
 
 /* A4 quote / invoice as a real (text) PDF. Same layout as the printed page: logo, navy band, client box,
@@ -126,8 +127,41 @@ export async function makePdf(d: Doc, client: Client | undefined, s: Settings, l
   text(money(t.total), W - M, y, { align: "right", bold: true, size: 14.5, color: NAVY });
   y += 12;
 
+  /* ---- money already received (deposit / payments on account) and what is left ---- */
+  const GREEN: RGB = [21, 128, 61];
+  const received = payRows(d);
+  const paid = paidOf(d), left = balanceOf(d), fullyPaid = isFullyPaid(d);
+  if (received.length && !cancelled) {
+    if (y + received.length * 5.4 + 20 > H - 30) { doc.addPage(); y = M; }
+    const lx = W - M - 112;
+    y -= 3;
+    received.forEach((r) => {
+      const kind = r.amount < 0 ? w.payKind.refund : w.payKind[r.kind];
+      const how = [fmtDate(r.date), r.method && w.methods[r.method]].filter(Boolean).join(" · ");
+      text(`${kind} · ${how}`, lx, y, { size: 8.8, color: MUTED });
+      text(`${r.amount < 0 ? "+" : "-"}${money(Math.abs(r.amount))}`, W - M, y, { align: "right", size: 9, color: GREEN });
+      y += 5.2;
+    });
+    y += 0.5; stroke(NAVY, 0.3); doc.line(lx, y, W - M, y); y += 6.5;
+    if (fullyPaid) {
+      text(`${w.paidInFull}  ·  100 %`, W - M, y, { align: "right", bold: true, size: 13, color: GREEN });
+    } else {
+      text(isInvoice ? w.balanceDue : w.balanceAfterDeposit, lx, y, { bold: true, size: 10.5, color: NAVY });
+      text(money(left), W - M, y, { align: "right", bold: true, size: 13, color: NAVY });
+    }
+    y += 11;
+  }
+
   /* ---- payment / acceptance ---- */
-  if (isInvoice && !cancelled) {
+  if (isInvoice && !cancelled && fullyPaid) {
+    const lastPaid = payRows(d).at(-1)?.date;
+    if (y + 22 > H - 22) { doc.addPage(); y = M; }
+    stroke(GREEN, 0.5); doc.roundedRect(M, y, CW, 17, 1.2, 1.2, "S");
+    text(w.paidInFull, M + 5, y + 8, { bold: true, size: 13, color: GREEN, charSpace: 1.2 });
+    text(w.paidInFullNote, M + 5, y + 13.2, { size: 8.8, color: MUTED });
+    if (lastPaid) text(fmtDate(lastPaid), W - M - 5, y + 10, { align: "right", bold: true, size: 11, color: GREEN });
+    y += 23;
+  } else if (isInvoice && !cancelled) {
     const pay = [s.iban && `${w.bankTransferTo} ${s.iban}`, s.bizum && `${w.bizumTo} ${s.bizum}`].filter(Boolean) as string[];
     if (!pay.length) pay.push(w.bankTransfer);
     const ph = 9 + pay.length * 4.6 + 6;
@@ -139,6 +173,21 @@ export async function makePdf(d: Doc, client: Client | undefined, s: Settings, l
     label(w.dueShort, W - M - 4 - 34, y + 5.5); text(fmtDate(d.dueDate), W - M - 4, y + 12, { align: "right", bold: true, size: 14, color: NAVY });
     y += ph + 6;
   } else if (!isInvoice) {
+    const dep = depositAmount(d);
+    if (dep > 0 && paid < dep - 0.004) {
+      const pay = [s.iban && `${w.bankTransferTo} ${s.iban}`, s.bizum && `${w.bizumTo} ${s.bizum}`].filter(Boolean) as string[];
+      const pct = depositPct(d);
+      const bh2 = 27 + pay.length * 4.6;
+      if (y + bh2 + 34 > H - 22) { doc.addPage(); y = M; }
+      stroke(NAVY, 0.5); doc.roundedRect(M, y, CW, bh2, 1.2, 1.2, "S");
+      label(w.depositLabel, M + 4, y + 5.5);
+      text(money(dep - paid), W - M - 4, y + 8.5, { align: "right", bold: true, size: 15, color: NAVY });
+      if (pct != null) text(`${numL(L, pct)} %`, M + 4, y + 11.5, { bold: true, size: 12, color: NAVY });
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+      (doc.splitTextToSize(clean(w.depositHow), CW - 52) as string[]).slice(0, 2).forEach((l, i) => text(l, M + 4, y + 17 + i * 4, { size: 8.5, color: MUTED }));
+      pay.forEach((l, i) => text(l, M + 4, y + 26 + i * 4.6, { bold: true, size: 9 }));
+      y += bh2 + 6;
+    }
     if (y + 34 > H - 22) { doc.addPage(); y = M; }
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.8);
     const note = doc.splitTextToSize(w.validity, 90) as string[];

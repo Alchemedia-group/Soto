@@ -4,13 +4,15 @@ import { useParams } from "next/navigation";
 import { supabase, syncEnabled } from "@/lib/supabase";
 import { addDays, totals } from "@/lib/format";
 import { dateL, dateTimeL, langOf, lineText, moneyL, notesText, numL, words, type Lang } from "@/lib/i18n";
-import type { Line } from "@/lib/types";
+import type { Deposit, Line, Payment } from "@/lib/types";
+import { depositAmount, depositPct, paidOf } from "@/lib/payments";
 import { Logo } from "@/components/Logo";
 
 type Quote = {
   number: string; date: string; status: string; lines: Omit<Line, "id">[]; irpf: number; notes: string; notes_tr?: Partial<Record<Lang, string>> | null; lang?: string; client_name: string | null;
+  deposit?: Deposit | null; payments?: Payment[] | null;
   response: null | { decision: "accepted" | "rejected"; name: string; comment: string; at: string };
-  company: { name?: string; nif?: string; address?: string; phone?: string; email?: string };
+  company: { name?: string; nif?: string; address?: string; phone?: string; email?: string; iban?: string; bizum?: string };
 };
 
 /** Public page (no login): the client reads the quote and accepts or rejects it. */
@@ -58,6 +60,8 @@ export default function Aceptar() {
   const money = (n: number) => moneyL(L, n);
   const t = totals({ lines: q.lines.map((l, i) => ({ ...l, id: String(i) })), irpf: q.irpf });
   const co = q.company ?? {};
+  const pseudo = { type: "quote" as const, lines: q.lines.map((l, i) => ({ ...l, id: String(i) })), irpf: q.irpf, deposit: q.deposit ?? undefined, payments: q.payments ?? undefined, status: "sent" as const };
+  const dep = depositAmount(pseudo as never), depPct = depositPct(pseudo as never), paidSoFar = paidOf(pseudo as never);
   const answered = q.status === "accepted" || q.status === "rejected";
   const accepted = q.status === "accepted";
 
@@ -96,6 +100,20 @@ export default function Aceptar() {
           <div className="big"><span>{w.total.charAt(0) + w.total.slice(1).toLowerCase()}</span><span>{money(t.total)}</span></div>
         </div>
       </div>
+      {dep > 0 && (
+        <div className="card stack" style={{ borderColor: "var(--brand)" }}>
+          <div className="row between wrap" style={{ alignItems: "flex-end" }}>
+            <div><div className="muted" style={{ fontSize: ".8rem", textTransform: "uppercase", letterSpacing: ".05em", fontWeight: 700 }}>{w.depositLabel}</div>
+              <strong>{depPct != null ? `${numL(L, depPct)} %` : ""}</strong></div>
+            <strong style={{ fontSize: "1.4rem" }}>{money(Math.max(0, dep - paidSoFar))}</strong>
+          </div>
+          <div className="muted" style={{ fontSize: ".9rem" }}>{w.depositHow}</div>
+          {paidSoFar > 0 && <div style={{ color: "var(--ok)" }}>{w.payKind.deposit}: {money(paidSoFar)}</div>}
+          {(co.iban || co.bizum) && paidSoFar < dep && (
+            <div>{co.iban && <div>{w.bankTransferTo} <strong>{co.iban}</strong></div>}{co.bizum && <div>{w.bizumTo} <strong>{co.bizum}</strong></div>}</div>
+          )}
+        </div>
+      )}
       {notesText({ notes: q.notes, notesTr: q.notes_tr ?? undefined }, L).trim() && <div className="card" style={{ whiteSpace: "pre-line" }}>{notesText({ notes: q.notes, notesTr: q.notes_tr ?? undefined }, L)}</div>}
 
       {answered ? (

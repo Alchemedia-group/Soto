@@ -7,9 +7,11 @@ import {
   type Doc,
   type DocType,
   type Line,
+  type Payment,
   type Settings,
 } from "./types";
-import { addDays, norm, today } from "./format";
+import { addDays, money, norm, today, totals } from "./format";
+import { balanceOf, depositAmount, depositPending, isFullyPaid, paidOf } from "./payments";
 
 export type State = {
   ready: boolean;
@@ -292,6 +294,50 @@ export function updateDoc(id: string, patch: Partial<Doc>) {
   emit({ table: "docs", id });
 }
 
+/* ---------- deposits and payments ---------- */
+const r2p = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** Keep an invoice's status in line with its payments: fully paid -> "Cobrada"; a refund that reopens it -> "Enviado". */
+function syncPaid(id: string) {
+  const d = get().docs.find((x) => x.id === id);
+  if (!d || d.type !== "invoice" || d.status === "cancelled") return;
+  if (isFullyPaid(d) && d.status !== "paid") updateDoc(id, { status: "paid", lastReminder: undefined });
+  else if (d.status === "paid" && !isFullyPaid(d) && (d.payments?.length ?? 0) > 0) updateDoc(id, { status: "sent" });
+}
+
+/** Register money received. Returns a Spanish error message, or null when saved. */
+export function addPayment(id: string, p: { amount: number; date: string; method?: Payment["method"]; note?: string; kind?: Payment["kind"] }): string | null {
+  const d = get().docs.find((x) => x.id === id);
+  if (!d || d.status === "cancelled") return "Este documento está anulado.";
+  const amount = r2p(p.amount);
+  if (!amount) return "Escribe el importe.";
+  const paid = paidOf(d), total = totals(d).total;
+  if (amount > 0 && amount > r2p(total - paid) + 0.004) return `Es más de lo que falta por cobrar (${money(Math.max(0, total - paid))}).`;
+  if (amount < 0 && -amount > paid + 0.004) return "No puedes devolver más de lo cobrado.";
+  const kind = p.kind ?? (amount < 0 ? "partial" : !(d.payments?.length) && d.deposit && depositPending(d) > 0 && amount <= depositAmount(d) + 0.004 ? "deposit" : r2p(total - paid - amount) <= 0.004 && paid > 0 ? "final" : "partial");
+  const base = d.type === "invoice" && d.status === "paid" && !(d.payments?.length) ? [] : d.payments ?? [];
+  updateDoc(id, { payments: [...base, { id: uid(), date: p.date || today(), amount, method: p.method, note: p.note?.trim() || undefined, kind }] });
+  syncPaid(id);
+  return null;
+}
+/** Collect everything still owed in one go (the final payment). */
+export function payRemaining(id: string, method?: Payment["method"], date = today()) {
+  const d = get().docs.find((x) => x.id === id);
+  if (!d) return;
+  const left = balanceOf(d);
+  if (left > 0.004) addPayment(id, { amount: left, date, method, kind: paidOf(d) > 0 ? "final" : undefined });
+  else syncPaid(id);
+}
+export function removePayment(id: string, paymentId: string) {
+  const d = get().docs.find((x) => x.id === id);
+  if (!d) return;
+  updateDoc(id, { payments: (d.payments ?? []).filter((p) => p.id !== paymentId) });
+  syncPaid(id);
+}
+export function setDeposit(id: string, deposit: Doc["deposit"]) {
+  updateDoc(id, { deposit: deposit && deposit.value > 0 ? deposit : undefined });
+}
+
 export function deleteDoc(id: string) {
   commit({ docs: get().docs.filter((d) => d.id !== id) });
   emit({ table: "docs", id, deleted: true });
@@ -307,7 +353,10 @@ export function quoteToInvoice(quoteId: string): Doc | null {
     lines: q.lines.map((l) => ({ ...l, id: uid() })), // keeps each line's price and translations
     irpf: q.irpf,
     notesTr: q.notesTr,
+    deposit: q.deposit,
+    payments: q.payments?.map((p) => ({ ...p, id: uid() })), // a deposit already received goes with the invoice
   });
+  syncPaid(inv.id);
   updateDoc(q.id, { status: "accepted" });
   return get().docs.find((d) => d.id === inv.id)!;
 }
@@ -319,6 +368,7 @@ export function quoteToInvoice(quoteId: string): Doc | null {
 export function cancelInvoice(id: string, releaseNumber: boolean) {
   const d = get().docs.find((x) => x.id === id);
   if (!d || d.type !== "invoice" || d.status === "paid" || d.status === "cancelled") return;
+  if (paidOf(d) > 0.004) return; // money was received: refund it (negative payment) before cancelling
   updateDoc(id, {
     status: "cancelled",
     number: releaseNumber ? "" : d.number,

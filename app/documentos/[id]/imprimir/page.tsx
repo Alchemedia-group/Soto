@@ -6,6 +6,7 @@ import { addDays, docNumber, totals } from "@/lib/format";
 import { dateL, langOf, lineText, moneyL, notesText, numL, words } from "@/lib/i18n";
 import { shareMessage } from "@/lib/messages";
 import { quoteLink } from "@/lib/share";
+import { balanceOf, depositAmount, depositPct, isFullyPaid, paidOf, payRows } from "@/lib/payments";
 import { PdfButtons } from "@/components/PdfButtons";
 
 export default function Imprimir() {
@@ -21,6 +22,8 @@ export default function Imprimir() {
   const money = (n: number) => moneyL(L, n);
   const fmtDate = (iso: string) => dateL(L, iso);
   const isInvoice = d.type === "invoice";
+  const received = payRows(d), paid = paidOf(d), left = balanceOf(d), fullyPaid = isFullyPaid(d), cancelled = d.status === "cancelled";
+  const dep = depositAmount(d), depPct = depositPct(d);
   const lines = (txt: (string | false | undefined)[]) => txt.filter(Boolean).join("\n");
 
   return (
@@ -82,9 +85,27 @@ export default function Imprimir() {
           {t.byRate.map((r) => <div key={r.rate}><span>{w.vatOn(String(r.rate), money(r.base))}</span><span>{money(r.vat)}</span></div>)}
           {d.irpf > 0 && <div><span>{w.irpf(String(d.irpf))}</span><span>−{money(t.irpf)}</span></div>}
           <div className="big"><span>{isInvoice ? w.totalToPay : w.total}</span><span>{money(t.total)}</span></div>
+          {received.length > 0 && !cancelled && (
+            <>
+              {received.map((r, i) => (
+                <div key={i} style={{ color: "#15803d" }}>
+                  <span>{r.amount < 0 ? w.payKind.refund : w.payKind[r.kind]} · {fmtDate(r.date)}{r.method ? ` · ${w.methods[r.method]}` : ""}</span>
+                  <span>{r.amount < 0 ? "+" : "−"}{money(Math.abs(r.amount))}</span>
+                </div>
+              ))}
+              {fullyPaid
+                ? <div className="big" style={{ color: "#15803d" }}><span>{w.paidInFull}</span><span>100 %</span></div>
+                : <div className="big"><span>{isInvoice ? w.balanceDue : w.balanceAfterDeposit}</span><span>{money(left)}</span></div>}
+            </>
+          )}
         </div>
 
-        {isInvoice ? (
+        {isInvoice && fullyPaid && !cancelled ? (
+          <div className="box" style={{ marginTop: "1.5rem", borderColor: "#15803d" }}>
+            <div className="lbl" style={{ color: "#15803d", fontSize: "1.1em" }}>{w.paidInFull}</div>
+            <div>{w.paidInFullNote}{received.at(-1) ? ` · ${fmtDate(received.at(-1)!.date)}` : ""}</div>
+          </div>
+        ) : isInvoice ? (
           <div className="box" style={{ marginTop: "1.5rem" }}>
             <div className="lbl">{w.payment}</div>
             {s.iban && <div>{w.bankTransferTo} <strong>{s.iban}</strong></div>}
@@ -93,6 +114,18 @@ export default function Imprimir() {
             <div style={{ fontSize: ".9em" }}>{w.payRef(d.number)} {w.dueDate}: {fmtDate(d.dueDate)}.</div>
           </div>
         ) : (
+          <>
+          {dep > 0 && paid < dep - 0.004 && (
+            <div className="box" style={{ marginTop: "1.5rem", borderColor: "var(--paper-ink, #0a2342)" }}>
+              <div className="row between" style={{ alignItems: "flex-end" }}>
+                <div><div className="lbl">{w.depositLabel}</div><strong style={{ fontSize: "1.1em" }}>{depPct != null ? `${numL(L, depPct)} %` : ""}</strong></div>
+                <strong style={{ fontSize: "1.4em" }}>{money(dep - paid)}</strong>
+              </div>
+              <div style={{ fontSize: ".9em", marginTop: ".3rem" }}>{w.depositHow}</div>
+              {s.iban && <div>{w.bankTransferTo} <strong>{s.iban}</strong></div>}
+              {s.bizum && <div>{w.bizumTo} <strong>{s.bizum}</strong></div>}
+            </div>
+          )}
           <div className="row" style={{ gap: "1.5rem", marginTop: "1.5rem", alignItems: "flex-end", flexWrap: "wrap" }}>
             <div className="grow" style={{ minWidth: 200, fontSize: ".85em" }}>
               {w.validity}
@@ -102,6 +135,7 @@ export default function Imprimir() {
               <div className="lbl" style={{ marginTop: ".3rem" }}>{w.acceptedBy}</div>
             </div>
           </div>
+          </>
         )}
 
         {notesText(d, L).trim() && <p style={{ whiteSpace: "pre-line", marginTop: "1rem", fontSize: ".9em" }}>{notesText(d, L)}</p>}

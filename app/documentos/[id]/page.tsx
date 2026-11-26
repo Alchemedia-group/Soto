@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { addClient, blankLine, bumpCatalogUse, cancelInvoice, deleteDoc, findCatalogByName, quoteToInvoice, saveLineToCatalog, updateDoc, useStore } from "@/lib/store";
+import { addClient, payRemaining, blankLine, bumpCatalogUse, cancelInvoice, deleteDoc, findCatalogByName, quoteToInvoice, saveLineToCatalog, updateDoc, useStore } from "@/lib/store";
 import { docNumber, fmtDate, money, phoneForWhatsApp, totals } from "@/lib/format";
 import { DOC_LABEL, STATUSES_BY_TYPE, STATUS_LABEL, type Line } from "@/lib/types";
 import { NumInput } from "@/components/NumInput";
@@ -14,6 +14,8 @@ import { ShareQuote } from "@/components/ShareQuote";
 import { quoteLink } from "@/lib/share";
 import { shareMessage, shareSubject } from "@/lib/messages";
 import { LANGS, langInfo, langOf, untranslated } from "@/lib/i18n";
+import { DepositRequest, PaymentsCard } from "@/components/Payments";
+import { balanceOf, paidOf, payState } from "@/lib/payments";
 import { LineDescription } from "@/components/LineDescription";
 
 const VATS = [21, 10, 4, 0];
@@ -43,6 +45,7 @@ export default function Documento() {
   const L = langOf(d.lang); // language the document is SENT in; the app itself stays Spanish
   const info = langInfo(L);
   const missing = untranslated(d, L);
+  const paid = paidOf(d), left = balanceOf(d);
   const msg = shareMessage(d, client, settings, acceptUrl);
   const wa = `https://wa.me/${phoneForWhatsApp(client?.phone ?? "")}?text=${encodeURIComponent(msg)}`;
   const mail = `mailto:${client?.email ?? ""}?subject=${encodeURIComponent(shareSubject(d, settings))}&body=${encodeURIComponent(msg)}`;
@@ -66,6 +69,16 @@ export default function Documento() {
       </div>
 
       {d.type === "quote" && !isCancelled && <ShareQuote doc={d} client={client} settings={settings} />}
+
+      {d.type === "quote" && !isCancelled && !linkedInvoice && <DepositRequest doc={d} />}
+      {d.type === "quote" && !isCancelled && (d.deposit || paid > 0) && (
+        <PaymentsCard doc={d} canPay={!linkedInvoice}
+          note={linkedInvoice ? <div className="muted">Esto ya está en la factura <Link href={`/documentos/${linkedInvoice.id}`}><u>{docNumber(linkedInvoice)}</u></Link>: desde ahí se registran los cobros.</div> : undefined} />
+      )}
+      {d.type === "invoice" && !isCancelled && (d.status !== "draft" || paid > 0) && (
+        <PaymentsCard doc={d} canPay={d.status !== "draft"}
+          note={d.status === "draft" ? <div className="muted">Marca la factura como enviada para poder registrar más cobros.</div> : undefined} />
+      )}
 
       {isCancelled && (
         <div className="card" style={{ borderColor: "var(--danger)" }}>
@@ -110,11 +123,11 @@ export default function Documento() {
         <div className="card" style={isOverdue(d) ? { borderColor: "var(--warn)" } : undefined}>
           <div className="row between wrap">
             <div>
-              <strong>{isOverdue(d) ? "Factura vencida" : "Pendiente de cobro"}</strong>
+              <strong>{isOverdue(d) ? "Factura vencida" : "Pendiente de cobro"}{paid > 0 ? ` · falta ${money(left)}` : ""}</strong>
               <div className="muted">{d.lastReminder ? `Último recordatorio: ${fmtDate(d.lastReminder)}` : "Aún no has enviado ningún recordatorio."}</div>
             </div>
             <div className="row wrap"><ReminderButtons doc={d} client={client} settings={settings} />
-              <button className="btn primary" onClick={() => updateDoc(d.id, { status: "paid" })}>Marcar cobrada</button></div>
+              <button className="btn primary" onClick={() => payRemaining(d.id)}>{paid > 0 ? `Cobrar el resto (${money(left)})` : "Marcar cobrada"}</button></div>
           </div>
         </div>
       )}
@@ -248,7 +261,11 @@ export default function Documento() {
         {isCancelled ? <div className="muted">Anulada: ya no se puede cambiar su estado.</div> : (
           <div className="chips">
             {STATUSES_BY_TYPE[d.type].map((s) => (
-              <button key={s} className={`chip ${d.status === s ? "on" : ""}`} onClick={() => updateDoc(d.id, { status: s })}>{STATUS_LABEL[s]}</button>
+              <button key={s} className={`chip ${d.status === s ? "on" : ""}`} onClick={() => {
+                if (d.type === "invoice" && s === "paid") return payRemaining(d.id);
+                if (d.type === "invoice" && d.status === "paid" && payState(d) === "paid" && (d.payments?.length ?? 0) > 0) { alert("Esta factura está cobrada al 100 %. Para reabrirla, corrige el cobro (quítalo o registra una devolución)."); return; }
+                updateDoc(d.id, { status: s });
+              }}>{STATUS_LABEL[s]}</button>
             ))}
           </div>
         )}
@@ -258,7 +275,7 @@ export default function Documento() {
               ? <Link className="btn" href={`/documentos/${linkedInvoice.id}`}>Ver factura {docNumber(linkedInvoice)}</Link>
               : <button className="btn primary" onClick={() => router.push(`/documentos/${quoteToInvoice(d.id)!.id}`)}>Convertir en factura</button>
           )}
-          {d.type === "invoice" && d.status === "sent" && !cancelling && <button className="btn danger" onClick={() => setCancelling(true)}>Anular factura</button>}
+          {d.type === "invoice" && d.status === "sent" && !cancelling && <button className="btn danger" onClick={() => { if (paid > 0) { alert(`Esta factura tiene ${money(paid)} cobrados. Para anularla, primero registra la devolución de ese dinero en “Cobros”.`); return; } setCancelling(true); }}>Anular factura</button>}
           <button className="btn danger" onClick={() => {
             if (locked) { alert("Una factura emitida no se puede eliminar para mantener la numeración correlativa. Si el cliente no sigue adelante, usa “Anular factura”."); return; }
             if (confirm(d.type === "invoice" && d.number ? `¿Eliminar ${d.number}? Su número quedará libre para la siguiente factura.` : `¿Eliminar ${docNumber(d)}?`)) { deleteDoc(d.id); router.push(d.type === "quote" ? "/presupuestos" : "/facturas"); }

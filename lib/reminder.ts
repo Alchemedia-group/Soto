@@ -1,5 +1,6 @@
 import type { Client, Doc, Settings } from "./types";
 import { phoneForWhatsApp, today, totals } from "./format";
+import { balanceOf, paidOf } from "./payments";
 import { dateL, langOf, moneyL, words } from "./i18n";
 
 export const isOverdue = (d: Doc) =>
@@ -20,6 +21,8 @@ export function reminderMessage(doc: Doc, client: Client | undefined, s: Setting
       n: doc.number,
       date: dateL(L, doc.date),
       total: moneyL(L, totals(doc).total),
+      paid: paidOf(doc) > 0.004 ? moneyL(L, paidOf(doc)) : "",
+      balance: moneyL(L, balanceOf(doc)),
       due: doc.dueDate ? dateL(L, doc.dueDate) : "",
       dueState: !doc.dueDate ? "none" : doc.dueDate < today() ? "overdue" : "upcoming",
       iban: s.iban,

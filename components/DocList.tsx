@@ -4,6 +4,7 @@ import { useState } from "react";
 import { clientName, useStore } from "@/lib/store";
 import { docNumber, fmtDate, money, norm, totals } from "@/lib/format";
 import { DOC_LABEL, STATUSES_BY_TYPE, STATUS_LABEL, type DocStatus, type DocType } from "@/lib/types";
+import { balanceOf, payState } from "@/lib/payments";
 import { NewDocButton, StatusBadge } from "./DocBits";
 
 export function DocList({ type }: { type: DocType }) {
@@ -45,6 +46,7 @@ export function DocList({ type }: { type: DocType }) {
                 </div>
                 <div className="right">
                   <div><strong>{money(totals(d).total)}</strong></div>
+                  {payState(d) === "partial" && d.status !== "cancelled" && <div className="muted" style={{ fontSize: ".8rem" }}>falta {money(balanceOf(d))}</div>}
                   <StatusBadge doc={d} />
                 </div>
               </Link>

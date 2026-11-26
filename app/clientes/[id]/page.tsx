@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { deleteClient, updateClient, useStore } from "@/lib/store";
+import { balanceOf, cashDocs, paidOf } from "@/lib/payments";
 import { docNumber, fmtDate, money, totals } from "@/lib/format";
 import { NewDocButton, StatusBadge } from "@/components/DocBits";
 import type { Doc } from "@/lib/types";
@@ -20,7 +21,8 @@ export default function ClienteDetalle() {
   const invoices = mine.filter((d) => d.type === "invoice").sort(byDate);
   const sum = (arr: Doc[]) => arr.reduce((n, d) => n + totals(d).total, 0);
   const billed = sum(invoices.filter((d) => d.status !== "draft" && d.status !== "cancelled"));
-  const pending = sum(invoices.filter((d) => d.status === "sent"));
+  const pending = invoices.filter((d) => d.status === "sent").reduce((n, d) => n + balanceOf(d), 0); // minus deposits / payments received
+  const received = cashDocs(mine).reduce((n, d) => n + paidOf(d), 0);
   const set = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     updateClient(c.id, { [k]: e.target.value });
 
@@ -60,7 +62,7 @@ export default function ClienteDetalle() {
         </div>
         {invoices.length > 0 && (
           <div className="muted" style={{ margin: ".4rem 0" }}>
-            Facturado {money(billed)} · Pendiente de cobro <strong style={{ color: pending ? "var(--warn)" : undefined }}>{money(pending)}</strong>
+            Facturado {money(billed)} · Cobrado {money(received)} · Pendiente de cobro <strong style={{ color: pending ? "var(--warn)" : undefined }}>{money(pending)}</strong>
           </div>
         )}
         {invoices.length === 0 ? <div className="empty">Sin facturas.</div> : <DocRows docs={invoices} />}

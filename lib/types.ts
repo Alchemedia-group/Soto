@@ -38,6 +38,15 @@ export type CatalogItem = {
 
 export const CATEGORIES = ["Fontanería", "Clima", "Electricidad", "Fotovoltaica"];
 
+export type PayMethod = "transfer" | "bizum" | "cash" | "card" | "other";
+export const PAY_METHODS: PayMethod[] = ["transfer", "bizum", "cash", "card", "other"];
+export const PAY_METHOD_LABEL: Record<PayMethod, string> = { transfer: "Transferencia", bizum: "Bizum", cash: "Efectivo", card: "Tarjeta", other: "Otro" };
+
+/** Money received against a document. Negative = a refund. `kind` only decides the wording on the paperwork. */
+export type Payment = { id: string; date: string; amount: number; method?: PayMethod; note?: string; kind?: "deposit" | "partial" | "final" };
+/** Deposit asked before the work starts: a percentage of the total or a fixed amount. */
+export type Deposit = { kind: "percent" | "amount"; value: number };
+
 export type DocType = "quote" | "invoice";
 export type DocStatus = "draft" | "sent" | "accepted" | "rejected" | "paid" | "cancelled";
 
@@ -55,6 +64,9 @@ export type Doc = {
   /** Language the document is sent in (PDF, messages, client page). Missing = Spanish. */
   lang?: Lang;
   notesTr?: Partial<Record<Lang, string>>;
+  /** Deposit requested (quotes) and money received so far (quotes and invoices). The invoice inherits both. */
+  deposit?: Deposit;
+  payments?: Payment[];
   fromQuoteId?: string;
   lastReminder?: string; // yyyy-mm-dd of the last payment reminder sent
   /** Set when an invoice is cancelled. If `released`, `number` is "" and the old number is free for the next invoice. */

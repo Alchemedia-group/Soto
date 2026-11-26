@@ -56,12 +56,12 @@ const fromClient = (c: Client): Row => ({
 });
 const toDoc = (r: Row): Doc => ({
   id: r.id, type: r.type, number: r.number, clientId: r.client_id ?? "", date: r.date, dueDate: r.due_date ?? "",
-  lines: r.lines ?? [], irpf: Number(r.irpf) || 0, status: r.status, notes: r.notes, lang: r.lang ?? undefined, notesTr: r.notes_tr ?? undefined,
+  lines: r.lines ?? [], irpf: Number(r.irpf) || 0, status: r.status, notes: r.notes, lang: r.lang ?? undefined, notesTr: r.notes_tr ?? undefined, deposit: r.deposit ?? undefined, payments: r.payments ?? undefined,
   fromQuoteId: r.from_quote_id ?? undefined, lastReminder: r.last_reminder ?? undefined, cancelled: r.cancelled ?? undefined, shareToken: r.share_token ?? undefined, response: r.response ?? undefined, createdAt: r.created_at,
 });
 const fromDoc = (d: Doc): Row => ({
   id: d.id, type: d.type, number: d.number, client_id: d.clientId || null, date: d.date, due_date: d.dueDate || null,
-  lines: d.lines, irpf: d.irpf, status: d.status, notes: d.notes, lang: d.lang ?? null, notes_tr: d.notesTr ?? null, from_quote_id: d.fromQuoteId ?? null,
+  lines: d.lines, irpf: d.irpf, status: d.status, notes: d.notes, lang: d.lang ?? null, notes_tr: d.notesTr ?? null, deposit: d.deposit ?? null, payments: d.payments ?? null, from_quote_id: d.fromQuoteId ?? null,
   last_reminder: d.lastReminder ?? null, cancelled: d.cancelled ?? null, share_token: d.shareToken ?? null, created_at: d.createdAt, deleted_at: null,
   // `response` is written only by the server (the client's answer), so it is never sent from here.
 });
