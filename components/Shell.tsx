@@ -54,7 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </Link>
     ));
   const sync = useSync();
-  const isPublic = path.startsWith("/aceptar"); // client-facing page: no login, no app chrome
+  const isPublic = path.startsWith("/aceptar") || path.startsWith("/restablecer"); // no login wall, no app chrome (client page / password recovery)
   useEffect(() => { if (!isPublic) startSync(); initTheme(); }, [isPublic]);
   if (isPublic) return <>{children}</>;
   if (sync.enabled && !sync.ready) return null; // checking session

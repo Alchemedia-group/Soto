@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { exportData, importData, updateSettings, useStore } from "@/lib/store";
 import { NumInput } from "@/components/NumInput";
-import { push, pull, signOut, useSync } from "@/lib/sync";
+import { push, pull, signOut, updatePassword, useSync } from "@/lib/sync";
 import { fmtDate } from "@/lib/format";
 import { setTheme, useTheme, type Theme } from "@/lib/theme";
 import type { Settings } from "@/lib/types";
@@ -14,6 +14,8 @@ export default function Ajustes() {
   const theme = useTheme();
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
+  const [npw, setNpw] = useState("");
+  const [npw2, setNpw2] = useState("");
   if (!ready) return null;
   const txt = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     updateSettings({ [k]: e.target.value });
@@ -80,6 +82,21 @@ export default function Ajustes() {
             <button className="btn" onClick={async () => { await push(); await pull(); }}>Sincronizar ahora</button>
             <button className="btn danger" onClick={async () => { const e = await signOut(); if (e) setMsg(e); }}>Cerrar sesión</button>
           </div>
+        )}
+        {sync.enabled && sync.signedIn && (
+          <details>
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>Cambiar la contraseña</summary>
+            <div className="stack" style={{ marginTop: ".6rem" }}>
+              <div className="muted">Si algún día la pierdes, en la pantalla de entrada puedes recuperarla con el email de esta cuenta ({sync.email}).</div>
+              <div><label htmlFor="np1">Contraseña nueva (mínimo 8 caracteres)</label><input id="np1" type="password" autoComplete="new-password" value={npw} onChange={(e) => setNpw(e.target.value)} /></div>
+              <div><label htmlFor="np2">Repítela</label><input id="np2" type="password" autoComplete="new-password" value={npw2} onChange={(e) => setNpw2(e.target.value)} /></div>
+              <div><button className="btn" onClick={async () => {
+                if (npw.length < 8) return setMsg("La contraseña debe tener al menos 8 caracteres.");
+                if (npw !== npw2) return setMsg("Las dos contraseñas no coinciden.");
+                const e = await updatePassword(npw); setMsg(e || "Contraseña cambiada."); if (!e) { setNpw(""); setNpw2(""); }
+              }}>Guardar contraseña nueva</button></div>
+            </div>
+          </details>
         )}
       </div>
 

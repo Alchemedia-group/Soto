@@ -290,7 +290,9 @@ export function startSync() {
 // ---------- auth actions ----------
 const es = (m: string) =>
   /invalid login/i.test(m) ? "Email o contraseña incorrectos."
-  : /already registered|already been registered/i.test(m) ? "Ese email ya tiene cuenta. Prueba a entrar."
+  : /already registered|already been registered|database error saving new user|owner_already_exists/i.test(m) ? "Ya existe la cuenta del propietario. Entra con ella."
+  : /same password|different from the old/i.test(m) ? "La nueva contraseña debe ser distinta de la anterior."
+  : /expired|invalid.*(token|link)|otp/i.test(m) ? "El enlace ha caducado o ya se usó. Pide uno nuevo."
   : /password.*(least|short)/i.test(m) ? "La contraseña debe tener al menos 6 caracteres."
   : /email not confirmed/i.test(m) ? "Confirma tu email (te hemos enviado un enlace) y vuelve a entrar."
   : /rate limit/i.test(m) ? "Demasiados intentos. Espera unos minutos."
@@ -302,10 +304,28 @@ export async function signIn(email: string, password: string): Promise<string> {
   return error ? es(error.message) : "";
 }
 
+/** Is there already an owner account? false = first run (show "create the owner account"); null = could not check (offline). */
+export async function ownerExists(): Promise<boolean | null> {
+  const { data, error } = await supabase!.rpc("owner_exists");
+  return error || typeof data !== "boolean" ? null : data;
+}
+
+/** Creates the owner account. The database only accepts it while no account exists. */
 export async function signUp(email: string, password: string): Promise<{ error: string; needsConfirm: boolean }> {
-  const { data, error } = await supabase!.auth.signUp({ email, password });
+  const { data, error } = await supabase!.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
   if (error) return { error: es(error.message), needsConfirm: false };
   return { error: "", needsConfirm: !data.session };
+}
+
+/** Sends the password-recovery link to the owner's email. Never says whether the email has an account. */
+export async function sendPasswordReset(email: string): Promise<string> {
+  const { error } = await supabase!.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/restablecer` });
+  return error && !/not found|invalid/i.test(error.message) ? es(error.message) : "";
+}
+
+export async function updatePassword(password: string): Promise<string> {
+  const { error } = await supabase!.auth.updateUser({ password });
+  return error ? es(error.message) : "";
 }
 
 /** Returns "" on success, or a message if edits are still waiting to be uploaded (nothing is wiped then). */
