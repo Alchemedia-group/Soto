@@ -99,7 +99,7 @@ export const DEFAULT_SETTINGS: Settings = {
   nif: "",
   address: "",
   phone: "",
-  email: "",
+  email: "sotoinstalacionesintegrales@gmail.com",
   iban: "",
   bizum: "",
   defaultVat: 21,

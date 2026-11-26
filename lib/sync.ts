@@ -291,6 +291,7 @@ export function startSync() {
 const es = (m: string) =>
   /invalid login/i.test(m) ? "Email o contraseña incorrectos."
   : /already registered|already been registered|database error saving new user|owner_already_exists/i.test(m) ? "Ya existe la cuenta del propietario. Entra con ella."
+  : /owner_email_only/i.test(m) ? "Esta app solo admite la cuenta del propietario."
   : /same password|different from the old/i.test(m) ? "La nueva contraseña debe ser distinta de la anterior."
   : /expired|invalid.*(token|link)|otp/i.test(m) ? "El enlace ha caducado o ya se usó. Pide uno nuevo."
   : /password.*(least|short)/i.test(m) ? "La contraseña debe tener al menos 6 caracteres."

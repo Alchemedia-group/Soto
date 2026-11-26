@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ownerExists, sendPasswordReset, signIn, signUp } from "@/lib/sync";
+import { OWNER_EMAIL } from "@/lib/owner";
 import { Logo } from "./Logo";
 
 export const MIN_PASSWORD = 8;
@@ -11,7 +12,7 @@ type View = "loading" | "setup" | "login" | "forgot";
 export function LoginScreen() {
   const [view, setView] = useState<View>("loading");
   const [offline, setOffline] = useState(false);
-  const [email, setEmail] = useState("");
+  const email = OWNER_EMAIL; // fixed: this app has a single owner account
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [msg, setMsg] = useState("");
@@ -32,18 +33,18 @@ export function LoginScreen() {
     e.preventDefault();
     setBusy(true); say("");
     if (view === "login") {
-      say(await signIn(email.trim(), password));
+      say(await signIn(email, password));
     } else if (view === "setup") {
       if (password.length < MIN_PASSWORD) say(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres.`);
       else if (password !== again) say("Las dos contraseñas no coinciden.");
       else {
-        const r = await signUp(email.trim(), password);
+        const r = await signUp(email, password);
         if (r.error) { say(r.error); if (/ya existe/i.test(r.error)) void check(); }
         else if (r.needsConfirm) say("Cuenta creada. Te hemos enviado un email: ábrelo, pulsa el enlace de confirmación y vuelve aquí para entrar.", true);
       }
     } else if (view === "forgot") {
-      const err = await sendPasswordReset(email.trim());
-      if (err) say(err); else say("Si ese es el email de la cuenta, en unos minutos recibirás un enlace para crear una contraseña nueva. Mira también la carpeta de spam.", true);
+      const err = await sendPasswordReset(email);
+      if (err) say(err); else say(`Te hemos enviado un enlace a ${email} para crear una contraseña nueva. Puede tardar unos minutos; mira también la carpeta de spam.`, true);
     }
     setBusy(false);
   }
@@ -58,13 +59,13 @@ export function LoginScreen() {
         <div>
           <h1>{title}</h1>
           <p className="muted" style={{ margin: 0 }}>
-            {view === "setup" && "Es la primera vez que se abre la app. Esta será la cuenta principal del propietario y la única que puede entrar. Usa un email que leas de verdad: si algún día pierdes la contraseña, la recuperarás desde él."}
+            {view === "setup" && "Es la primera vez que se abre la app. Esta será la cuenta principal del propietario y la única que puede entrar. Si algún día pierdes la contraseña, la recuperarás desde este email, así que asegúrate de poder abrirlo."}
             {view === "login" && "Con esta cuenta verás los mismos datos en el móvil y en el ordenador."}
-            {view === "forgot" && "Escribe el email de la cuenta y te enviaremos un enlace para elegir una contraseña nueva."}
+            {view === "forgot" && "Te enviaremos un enlace al email de la cuenta para elegir una contraseña nueva."}
           </p>
           {offline && view === "login" && <p className="muted" style={{ margin: ".4rem 0 0" }}>No se pudo comprobar la conexión. <button type="button" className="btn sm" onClick={() => void check()}>Reintentar</button></p>}
         </div>
-        <div><label htmlFor="em">Email</label><input id="em" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <div><label htmlFor="em">Email de la cuenta</label><input id="em" type="email" autoComplete="email" readOnly value={email} style={{ opacity: 0.85 }} /></div>
         {view !== "forgot" && (
           <div><label htmlFor="pw">{view === "setup" ? "Contraseña (mínimo 8 caracteres)" : "Contraseña"}</label>
             <input id="pw" type="password" autoComplete={view === "login" ? "current-password" : "new-password"} minLength={view === "setup" ? MIN_PASSWORD : undefined} required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
