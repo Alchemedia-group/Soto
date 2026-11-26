@@ -6,6 +6,7 @@ import { CATEGORIES, type CatalogItem } from "@/lib/types";
 import { NumInput } from "@/components/NumInput";
 import { Icon } from "@/components/Icon";
 import { ApplyPrice } from "@/components/ApplyPrice";
+import { LANGS } from "@/lib/i18n";
 
 export default function Catalogo() {
   const { ready, catalog } = useStore();
@@ -92,6 +93,17 @@ function Editor({ item, onDone }: { item: CatalogItem; onDone: () => void }) {
           <option value="">Sin clasificar</option>
           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select></div>
+      <details>
+        <summary style={{ cursor: "pointer", fontWeight: 600 }}>Traducciones del nombre (para enviar documentos en otro idioma)</summary>
+        <div className="stack" style={{ marginTop: ".6rem" }}>
+          <div className="muted" style={{ fontSize: ".85rem" }}>Se copian al concepto cuando eliges este servicio en un presupuesto o factura. Si falta alguna, ese concepto se verá en español.</div>
+          {LANGS.filter((x) => x.code !== "es").map((x) => (
+            <div key={x.code}><label>{x.native}</label>
+              <input lang={x.code} value={item.tr?.[x.code] ?? ""} placeholder={`Nombre en ${x.name.toLowerCase()}`}
+                onChange={(e) => set({ tr: { ...(item.tr ?? {}), [x.code]: e.target.value } })} /></div>
+          ))}
+        </div>
+      </details>
       <div className="muted" style={{ fontSize: ".85rem" }}>Los cambios se aplican a los documentos nuevos. Los ya creados conservan su precio, salvo que lo apliques abajo.</div>
       <ApplyPrice item={item} />
       <div className="row between">

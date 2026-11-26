@@ -1,3 +1,5 @@
+import type { Lang } from "./i18n";
+
 export type Client = {
   id: string;
   name: string;
@@ -6,6 +8,8 @@ export type Client = {
   phone: string;
   address: string;
   notes: string;
+  /** Language this client's quotes/invoices are sent in by default (the app itself stays Spanish). */
+  lang?: Lang;
   createdAt: string;
 };
 
@@ -15,6 +19,8 @@ export type Line = {
   qty: number;
   price: number; // unit price, IVA excluded
   vat: number; // percent
+  /** Description in the other languages, shown instead of `description` when the document is sent in that language. */
+  tr?: Partial<Record<Lang, string>>;
 };
 
 export type CatalogItem = {
@@ -25,6 +31,8 @@ export type CatalogItem = {
   unit: string; // "ud", "h", "m"...
   category: string; // Fontanería, Clima, Electricidad, Fotovoltaica or ""
   uses: number; // how often it has been added to a document (for ranking suggestions)
+  /** Name in the other languages; copied to a document line when the item is picked. */
+  tr?: Partial<Record<Lang, string>>;
   createdAt: string;
 };
 
@@ -44,6 +52,9 @@ export type Doc = {
   irpf: number; // retention percent
   status: DocStatus;
   notes: string;
+  /** Language the document is sent in (PDF, messages, client page). Missing = Spanish. */
+  lang?: Lang;
+  notesTr?: Partial<Record<Lang, string>>;
   fromQuoteId?: string;
   lastReminder?: string; // yyyy-mm-dd of the last payment reminder sent
   /** Set when an invoice is cancelled. If `released`, `number` is "" and the old number is free for the next invoice. */

@@ -12,6 +12,8 @@ import { ReminderButtons } from "@/components/Reminder";
 import { PdfButtons } from "@/components/PdfButtons";
 import { ShareQuote } from "@/components/ShareQuote";
 import { quoteLink } from "@/lib/share";
+import { shareMessage, shareSubject } from "@/lib/messages";
+import { LANGS, langInfo, langOf, untranslated } from "@/lib/i18n";
 import { LineDescription } from "@/components/LineDescription";
 
 const VATS = [21, 10, 4, 0];
@@ -38,9 +40,12 @@ export default function Documento() {
   const fromQuoteDoc = d.fromQuoteId ? docs.find((x) => x.id === d.fromQuoteId) : undefined;
 
   const acceptUrl = d.type === "quote" && d.shareToken ? quoteLink(d.shareToken) : "";
-  const msg = `Hola${client ? " " + client.name : ""}, te envío ${d.type === "quote" ? "el presupuesto" : "la factura"} ${d.number} de ${settings.companyName} por importe de ${money(t.total)}.${acceptUrl ? ` Puedes revisarlo y aceptarlo aquí: ${acceptUrl}` : ""}`;
+  const L = langOf(d.lang); // language the document is SENT in; the app itself stays Spanish
+  const info = langInfo(L);
+  const missing = untranslated(d, L);
+  const msg = shareMessage(d, client, settings, acceptUrl);
   const wa = `https://wa.me/${phoneForWhatsApp(client?.phone ?? "")}?text=${encodeURIComponent(msg)}`;
-  const mail = `mailto:${client?.email ?? ""}?subject=${encodeURIComponent(`${label} ${d.number} – ${settings.companyName}`)}&body=${encodeURIComponent(msg)}`;
+  const mail = `mailto:${client?.email ?? ""}?subject=${encodeURIComponent(shareSubject(d, settings))}&body=${encodeURIComponent(msg)}`;
 
   return (
     <div className="stack">
@@ -118,7 +123,10 @@ export default function Documento() {
         <div>
           <label>Cliente</label>
           <div className="row">
-            <select value={d.clientId} onChange={(e) => updateDoc(d.id, { clientId: e.target.value })}>
+            <select value={d.clientId} onChange={(e) => {
+              const c = clients.find((x) => x.id === e.target.value);
+              updateDoc(d.id, { clientId: e.target.value, ...(c?.lang ? { lang: c.lang } : {}) }); // follow the client's usual language
+            }}>
               <option value="">— Elegir cliente —</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -134,6 +142,33 @@ export default function Documento() {
         </div>
       </div>
 
+      <div className="card stack">
+        <div>
+          <strong>Idioma del documento</strong>
+          <div className="muted">La app sigue en español. Esto cambia solo lo que ve tu cliente: el PDF, la vista previa, el mensaje que le envías, los recordatorios de pago y la página donde acepta el presupuesto.</div>
+        </div>
+        <div className="chips" role="radiogroup" aria-label="Idioma del documento">
+          {LANGS.map((x) => (
+            <button key={x.code} type="button" role="radio" aria-checked={L === x.code} className={`chip ${L === x.code ? "on" : ""}`}
+              onClick={() => updateDoc(d.id, { lang: x.code === "es" ? undefined : x.code })}>{x.native}</button>
+          ))}
+        </div>
+        {L !== "es" && (
+          <div className="note">
+            {missing.lines || missing.notes ? (
+              <>
+                <strong>Faltan traducciones al {info.name.toLowerCase()}:</strong>{" "}
+                {missing.lines ? `${missing.lines} ${missing.lines === 1 ? "concepto" : "conceptos"}` : ""}
+                {missing.lines && missing.notes ? " y " : ""}
+                {missing.notes ? "las notas" : ""}. Lo que no traduzcas se verá en español. Escribe cada traducción bajo el concepto; si el servicio está en tu catálogo con su traducción, se rellena solo.
+              </>
+            ) : (
+              <>Todo el documento está traducido al {info.name.toLowerCase()}.</>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="card">
         <h2>Conceptos</h2>
         {d.lines.map((l) => (
@@ -143,7 +178,7 @@ export default function Documento() {
                 value={l.description}
                 catalog={catalog}
                 onText={(t) => setLine(l.id, { description: t })}
-                onPick={(it) => { setLine(l.id, { description: it.name, price: it.price, vat: it.vat }); bumpCatalogUse(it.id); }}
+                onPick={(it) => { setLine(l.id, { description: it.name, price: it.price, vat: it.vat, tr: it.tr }); bumpCatalogUse(it.id); }}
               />
               {(() => {
                 if (!l.description.trim()) return null;
@@ -162,6 +197,13 @@ export default function Documento() {
                   </div>
                 );
               })()}
+              {L !== "es" && (
+                <div style={{ marginTop: 8 }}>
+                  <label>{`En ${info.native}`}</label>
+                  <input value={l.tr?.[L] ?? ""} placeholder={`Descripción en ${info.native}`} lang={L}
+                    onChange={(e) => setLine(l.id, { tr: { ...(l.tr ?? {}), [L]: e.target.value } })} />
+                </div>
+              )}
             </div>
             <div><label>Cant.</label><NumInput value={l.qty} onChange={(n) => setLine(l.id, { qty: n })} /></div>
             <div><label>Precio (sin IVA)</label><NumInput value={l.price} onChange={(n) => setLine(l.id, { price: n })} /></div>
@@ -192,6 +234,13 @@ export default function Documento() {
       <div className="card">
         <label>Notas / condiciones</label>
         <textarea value={d.notes} placeholder="Validez del presupuesto, forma de pago, garantía…" onChange={(e) => updateDoc(d.id, { notes: e.target.value })} />
+        {L !== "es" && (
+          <div style={{ marginTop: ".6rem" }}>
+            <label>{`Notas en ${info.native}`}</label>
+            <textarea value={d.notesTr?.[L] ?? ""} lang={L} placeholder={`Traducción de las notas al ${info.name.toLowerCase()}`}
+              onChange={(e) => updateDoc(d.id, { notesTr: { ...(d.notesTr ?? {}), [L]: e.target.value } })} />
+          </div>
+        )}
       </div>
 
       <div className="card">

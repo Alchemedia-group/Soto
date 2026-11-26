@@ -1,5 +1,6 @@
 import type { Client, Doc, Settings } from "./types";
-import { fmtDate, money, phoneForWhatsApp, today, totals } from "./format";
+import { phoneForWhatsApp, today, totals } from "./format";
+import { dateL, langOf, moneyL, words } from "./i18n";
 
 export const isOverdue = (d: Doc) =>
   d.type === "invoice" && d.status === "sent" && !!d.dueDate && d.dueDate < today();
@@ -7,36 +8,28 @@ export const isOverdue = (d: Doc) =>
 export const daysOverdue = (d: Doc) =>
   d.dueDate ? Math.max(0, Math.round((Date.parse(today()) - Date.parse(d.dueDate)) / 86400000)) : 0;
 
-/** Friendly payment-reminder text (Spanish). Wording adapts to overdue vs. not yet due. */
+/** Friendly payment-reminder text, in the invoice's language (Spanish unless the document is set to another). */
 export function reminderMessage(doc: Doc, client: Client | undefined, s: Settings) {
-  const total = money(totals(doc).total);
-  const due = doc.dueDate
-    ? doc.dueDate < today()
-      ? `venció el ${fmtDate(doc.dueDate)}`
-      : `vence el ${fmtDate(doc.dueDate)}`
-    : "está pendiente";
-  const ways = [s.iban && `por transferencia a ${s.iban}`, s.bizum && `por Bizum al ${s.bizum}`].filter(Boolean);
-  const pay = ways.length
-    ? `Puedes abonarla ${ways.join(" o ")}, indicando el número de factura.`
-    : "Si tienes cualquier duda sobre el pago, respóndenos a este mensaje.";
-  const subject = `Recordatorio de pago – Factura ${doc.number}`;
-  const body = [
-    `Hola${client ? " " + client.name : ""},`,
-    "",
-    `Te escribimos de ${s.companyName} para recordarte que la factura ${doc.number}, de fecha ${fmtDate(doc.date)}, por importe de ${total}, ${due} y figura pendiente de pago.`,
-    "",
-    pay,
-    "",
-    "Si ya la has abonado, ignora este mensaje y disculpa las molestias.",
-    "",
-    "Un saludo,",
-    s.companyName,
-    s.phone,
-  ]
+  const L = langOf(doc.lang);
+  const w = words(L);
+  const body = w
+    .reminderBody({
+      name: client?.name ?? "",
+      company: s.companyName,
+      phone: s.phone,
+      n: doc.number,
+      date: dateL(L, doc.date),
+      total: moneyL(L, totals(doc).total),
+      due: doc.dueDate ? dateL(L, doc.dueDate) : "",
+      dueState: !doc.dueDate ? "none" : doc.dueDate < today() ? "overdue" : "upcoming",
+      iban: s.iban,
+      bizum: s.bizum,
+    })
+    .split("\n")
     .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
     .join("\n")
     .trim();
-  return { subject, body };
+  return { subject: w.reminderSubject(doc.number), body };
 }
 
 export function reminderMailto(doc: Doc, client: Client | undefined, s: Settings) {

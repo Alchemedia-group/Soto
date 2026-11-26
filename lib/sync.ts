@@ -49,28 +49,28 @@ export const useSync = () =>
 
 // ---------- row <-> entity mapping ----------
 const toClient = (r: Row): Client => ({
-  id: r.id, name: r.name, nif: r.nif, email: r.email, phone: r.phone, address: r.address, notes: r.notes, createdAt: r.created_at,
+  id: r.id, name: r.name, nif: r.nif, email: r.email, phone: r.phone, address: r.address, notes: r.notes, lang: r.lang ?? undefined, createdAt: r.created_at,
 });
 const fromClient = (c: Client): Row => ({
-  id: c.id, name: c.name, nif: c.nif, email: c.email, phone: c.phone, address: c.address, notes: c.notes, created_at: c.createdAt, deleted_at: null,
+  id: c.id, name: c.name, nif: c.nif, email: c.email, phone: c.phone, address: c.address, notes: c.notes, lang: c.lang ?? null, created_at: c.createdAt, deleted_at: null,
 });
 const toDoc = (r: Row): Doc => ({
   id: r.id, type: r.type, number: r.number, clientId: r.client_id ?? "", date: r.date, dueDate: r.due_date ?? "",
-  lines: r.lines ?? [], irpf: Number(r.irpf) || 0, status: r.status, notes: r.notes,
+  lines: r.lines ?? [], irpf: Number(r.irpf) || 0, status: r.status, notes: r.notes, lang: r.lang ?? undefined, notesTr: r.notes_tr ?? undefined,
   fromQuoteId: r.from_quote_id ?? undefined, lastReminder: r.last_reminder ?? undefined, cancelled: r.cancelled ?? undefined, shareToken: r.share_token ?? undefined, response: r.response ?? undefined, createdAt: r.created_at,
 });
 const fromDoc = (d: Doc): Row => ({
   id: d.id, type: d.type, number: d.number, client_id: d.clientId || null, date: d.date, due_date: d.dueDate || null,
-  lines: d.lines, irpf: d.irpf, status: d.status, notes: d.notes, from_quote_id: d.fromQuoteId ?? null,
+  lines: d.lines, irpf: d.irpf, status: d.status, notes: d.notes, lang: d.lang ?? null, notes_tr: d.notesTr ?? null, from_quote_id: d.fromQuoteId ?? null,
   last_reminder: d.lastReminder ?? null, cancelled: d.cancelled ?? null, share_token: d.shareToken ?? null, created_at: d.createdAt, deleted_at: null,
   // `response` is written only by the server (the client's answer), so it is never sent from here.
 });
 const toItem = (r: Row): CatalogItem => ({
   id: r.id, name: r.name, price: Number(r.price) || 0, vat: Number(r.vat) || 0, unit: r.unit, category: r.category,
-  uses: r.uses ?? 0, createdAt: r.created_at,
+  uses: r.uses ?? 0, tr: r.tr ?? undefined, createdAt: r.created_at,
 });
 const fromItem = (c: CatalogItem): Row => ({
-  id: c.id, name: c.name, price: c.price, vat: c.vat, unit: c.unit, category: c.category, uses: c.uses, created_at: c.createdAt, deleted_at: null,
+  id: c.id, name: c.name, price: c.price, vat: c.vat, unit: c.unit, category: c.category, uses: c.uses, tr: c.tr ?? null, created_at: c.createdAt, deleted_at: null,
 });
 
 const DB: Record<Exclude<Table, "settings">, string> = { clients: "clients", docs: "docs", catalog: "catalog_items" };

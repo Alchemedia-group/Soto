@@ -3,7 +3,9 @@ import { useState } from "react";
 import { updateDoc } from "@/lib/store";
 import { newToken, quoteLink } from "@/lib/share";
 import { useSync } from "@/lib/sync";
-import { fmtDate, money, phoneForWhatsApp, totals } from "@/lib/format";
+import { fmtDate, phoneForWhatsApp } from "@/lib/format";
+import { shareMessage, shareSubject } from "@/lib/messages";
+import { langInfo, langOf } from "@/lib/i18n";
 import type { Client, Doc, Settings } from "@/lib/types";
 
 /** Owner's side of "accept by link": create / copy / send / switch off the link, and see the client's answer. */
@@ -12,7 +14,7 @@ export function ShareQuote({ doc, client, settings }: { doc: Doc; client?: Clien
   const [copied, setCopied] = useState("");
   const link = doc.shareToken ? quoteLink(doc.shareToken) : "";
   const live = sync.pending === 0 && sync.status === "idle"; // the link only works once the quote is in the shared database
-  const msg = `Hola${client ? " " + client.name : ""}, te envío el presupuesto ${doc.number} de ${settings.companyName} por importe de ${money(totals(doc).total)}. Puedes revisarlo y aceptarlo aquí: ${link}`;
+  const msg = shareMessage(doc, client, settings, link); // in the document's language
   const r = doc.response;
 
   async function copy() {
@@ -31,7 +33,7 @@ export function ShareQuote({ doc, client, settings }: { doc: Doc; client?: Clien
     <div className="card stack">
       <div>
         <strong>Que el cliente lo acepte desde su móvil</strong>
-        <div className="muted">Le envías un enlace, él lo abre sin instalar nada ni crear cuenta y pulsa Aceptar o Rechazar. El presupuesto se actualiza solo.</div>
+        <div className="muted">Le envías un enlace, él lo abre sin instalar nada ni crear cuenta y pulsa Aceptar o Rechazar. El presupuesto se actualiza solo. La página y el mensaje van en {langInfo(langOf(doc.lang)).name.toLowerCase()} (cámbialo en “Idioma del documento”).</div>
       </div>
 
       {r && (
@@ -54,7 +56,7 @@ export function ShareQuote({ doc, client, settings }: { doc: Doc; client?: Clien
           <div className="row wrap">
             <button className="btn" disabled={!live} onClick={copy}>Copiar enlace</button>
             <a className="btn" aria-disabled={!live} href={`https://wa.me/${phoneForWhatsApp(client?.phone ?? "")}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
-            <a className="btn" href={`mailto:${client?.email ?? ""}?subject=${encodeURIComponent(`Presupuesto ${doc.number} – ${settings.companyName}`)}&body=${encodeURIComponent(msg.replace(/\n/g, "\r\n"))}`}>Enviar por email</a>
+            <a className="btn" href={`mailto:${client?.email ?? ""}?subject=${encodeURIComponent(shareSubject(doc, settings))}&body=${encodeURIComponent(msg.replace(/\n/g, "\r\n"))}`}>Enviar por email</a>
             <button className="btn danger" onClick={() => { if (confirm("¿Desactivar el enlace? Dejará de funcionar para el cliente.")) updateDoc(doc.id, { shareToken: undefined }); }}>Desactivar enlace</button>
           </div>
           {copied && <div role="status" className="muted">{copied}</div>}

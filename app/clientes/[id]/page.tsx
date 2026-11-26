@@ -5,6 +5,7 @@ import { deleteClient, updateClient, useStore } from "@/lib/store";
 import { docNumber, fmtDate, money, totals } from "@/lib/format";
 import { NewDocButton, StatusBadge } from "@/components/DocBits";
 import type { Doc } from "@/lib/types";
+import { LANGS, langOf } from "@/lib/i18n";
 
 export default function ClienteDetalle() {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +39,13 @@ export default function ClienteDetalle() {
         <div><label>Teléfono</label><input type="tel" value={c.phone} onChange={set("phone")} /></div>
         <div><label>Email</label><input type="email" value={c.email} onChange={set("email")} /></div>
         <div style={{ gridColumn: "1 / -1" }}><label>Dirección</label><input value={c.address} onChange={set("address")} /></div>
+        <div style={{ gridColumn: "1 / -1" }}>
+          <label>Idioma de sus presupuestos y facturas</label>
+          <select value={langOf(c.lang)} onChange={(e) => updateClient(c.id, { lang: e.target.value === "es" ? undefined : (e.target.value as "en" | "de" | "fr") })}>
+            {LANGS.map((x) => <option key={x.code} value={x.code}>{x.native}{x.code === "es" ? "" : ` (${x.name})`}</option>)}
+          </select>
+          <div className="muted" style={{ fontSize: ".8rem", marginTop: 4 }}>Los documentos nuevos de este cliente se crean en ese idioma; puedes cambiarlo en cada uno. La app sigue en español.</div>
+        </div>
         <div style={{ gridColumn: "1 / -1" }}><label>Notas</label><textarea value={c.notes} onChange={set("notes")} /></div>
       </div>
       <div className="card">

@@ -184,15 +184,17 @@ export const findCatalogByName = (name: string, catalog = get().catalog) => {
 };
 
 /** Save a document line into the catalog (or update the price/IVA of the one with the same name). */
-export function saveLineToCatalog(line: Pick<Line, "description" | "price" | "vat">): CatalogItem | null {
+export function saveLineToCatalog(line: Pick<Line, "description" | "price" | "vat" | "tr">): CatalogItem | null {
   const name = line.description.trim();
   if (!name) return null;
   const existing = findCatalogByName(name);
   if (existing) {
-    updateCatalogItem(existing.id, { price: line.price, vat: line.vat });
-    return { ...existing, price: line.price, vat: line.vat };
+    // keep any translations already saved for the item, add the ones typed on the line
+    const tr = { ...(existing.tr ?? {}), ...(line.tr ?? {}) };
+    updateCatalogItem(existing.id, { price: line.price, vat: line.vat, tr });
+    return { ...existing, price: line.price, vat: line.vat, tr };
   }
-  return addCatalogItem({ name, price: line.price, vat: line.vat });
+  return addCatalogItem({ name, price: line.price, vat: line.vat, tr: line.tr });
 }
 
 /** Copy the catalog item's current price + IVA onto the chosen document lines. Returns how many lines changed. */
@@ -256,8 +258,9 @@ export function createDoc(
   type: DocType,
   opts: {
     clientId?: string;
-    lines?: { description: string; qty: number; price: number; vat?: number }[];
+    lines?: { description: string; qty: number; price: number; vat?: number; tr?: Line["tr"] }[];
     notes?: string;
+    lang?: Doc["lang"];
     fromQuoteId?: string;
   } = {},
 ): Doc {
@@ -275,6 +278,7 @@ export function createDoc(
     irpf: settings.defaultIrpf,
     status: "draft",
     notes: opts.notes ?? "",
+    lang: opts.lang ?? get().clients.find((c) => c.id === opts.clientId)?.lang,
     fromQuoteId: opts.fromQuoteId,
     createdAt: new Date().toISOString(),
   };
@@ -298,10 +302,11 @@ export function quoteToInvoice(quoteId: string): Doc | null {
   if (!q) return null;
   const existing = get().docs.find((d) => d.fromQuoteId === quoteId && d.status !== "cancelled");
   if (existing) return existing;
-  const inv = createDoc("invoice", { clientId: q.clientId, notes: q.notes, fromQuoteId: q.id });
+  const inv = createDoc("invoice", { clientId: q.clientId, notes: q.notes, fromQuoteId: q.id, lang: q.lang });
   updateDoc(inv.id, {
-    lines: q.lines.map((l) => ({ ...l, id: uid() })),
+    lines: q.lines.map((l) => ({ ...l, id: uid() })), // keeps each line's price and translations
     irpf: q.irpf,
+    notesTr: q.notesTr,
   });
   updateDoc(q.id, { status: "accepted" });
   return get().docs.find((d) => d.id === inv.id)!;
