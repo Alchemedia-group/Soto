@@ -47,6 +47,20 @@ export type Payment = { id: string; date: string; amount: number; method?: PayMe
 /** Deposit asked before the work starts: a percentage of the total or a fixed amount. */
 export type Deposit = { kind: "percent" | "amount"; value: number };
 
+/** A note or appointment in the agenda. With a date it is an appointment (time optional); without, a free note.
+ *  `remind` = minutes before the start (the start of an all-day entry counts as 08:00); null/undefined = no reminder. */
+export type AgendaItem = {
+  id: string;
+  title: string;
+  text: string;
+  date: string; // yyyy-mm-dd, "" = no date (just a note)
+  time: string; // HH:MM, "" = all day
+  remind: number | null;
+  clientId: string;
+  done: boolean;
+  createdAt: string;
+};
+
 export type DocType = "quote" | "invoice";
 export type DocStatus = "draft" | "sent" | "accepted" | "rejected" | "paid" | "cancelled";
 

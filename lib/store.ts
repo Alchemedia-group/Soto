@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import {
   DEFAULT_SETTINGS,
+  type AgendaItem,
   type CatalogItem,
   type Client,
   type Doc,
@@ -18,15 +19,16 @@ export type State = {
   clients: Client[];
   docs: Doc[];
   catalog: CatalogItem[];
+  agenda: AgendaItem[];
   settings: Settings;
 };
 
-export type Table = "clients" | "docs" | "catalog" | "settings";
+export type Table = "clients" | "docs" | "catalog" | "agenda" | "settings";
 /** Emitted for every local edit so the sync layer can push it to the shared database. */
 export type Change = { table: Table; id: string; deleted?: boolean };
 
 const KEY = "soto:v1";
-const SERVER: State = { ready: false, clients: [], docs: [], catalog: [], settings: DEFAULT_SETTINGS };
+const SERVER: State = { ready: false, clients: [], docs: [], catalog: [], agenda: [], settings: DEFAULT_SETTINGS };
 const listeners = new Set<() => void>();
 const changeListeners = new Set<(c: Change) => void>();
 let state: State | null = null;
@@ -48,11 +50,12 @@ function load(): State {
         clients: p.clients ?? [],
         docs: p.docs ?? [],
         catalog: p.catalog ?? [],
+        agenda: p.agenda ?? [],
         settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
       };
     }
   } catch {}
-  return { ready: true, clients: [], docs: [], catalog: [], settings: DEFAULT_SETTINGS };
+  return { ready: true, clients: [], docs: [], catalog: [], agenda: [], settings: DEFAULT_SETTINGS };
 }
 
 function get(): State {
@@ -62,8 +65,8 @@ function get(): State {
 
 function persist() {
   try {
-    const { clients, docs, catalog, settings } = get();
-    localStorage.setItem(KEY, JSON.stringify({ clients, docs, catalog, settings }));
+    const { clients, docs, catalog, agenda, settings } = get();
+    localStorage.setItem(KEY, JSON.stringify({ clients, docs, catalog, agenda, settings }));
   } catch {}
 }
 
@@ -98,6 +101,7 @@ export function applyRemote(p: {
   clients?: Client[];
   docs?: Doc[];
   catalog?: CatalogItem[];
+  agenda?: AgendaItem[];
   settings?: Settings;
   removed?: { table: Exclude<Table, "settings">; id: string }[];
 }) {
@@ -117,13 +121,30 @@ export function applyRemote(p: {
     clients: merge(cur.clients, p.clients, rm("clients")),
     docs: merge(cur.docs, p.docs, rm("docs")),
     catalog: merge(cur.catalog, p.catalog, rm("catalog")),
+    agenda: merge(cur.agenda, p.agenda, rm("agenda")),
     settings: p.settings ? { ...DEFAULT_SETTINGS, ...p.settings } : cur.settings,
   });
 }
 
 /** Wipe local data (used when a different account signs in or on sign-out). */
 export function resetLocal() {
-  commit({ clients: [], docs: [], catalog: [], settings: DEFAULT_SETTINGS });
+  commit({ clients: [], docs: [], catalog: [], agenda: [], settings: DEFAULT_SETTINGS });
+}
+
+// ---------- Agenda ----------
+export function addAgenda(data: Partial<Omit<AgendaItem, "id" | "createdAt">> & { title: string }): AgendaItem {
+  const a: AgendaItem = { text: "", date: "", time: "", remind: null, clientId: "", done: false, ...data, id: uid(), createdAt: new Date().toISOString() };
+  commit({ agenda: [a, ...get().agenda] });
+  emit({ table: "agenda", id: a.id });
+  return a;
+}
+export function updateAgenda(id: string, patch: Partial<AgendaItem>) {
+  commit({ agenda: get().agenda.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
+  emit({ table: "agenda", id });
+}
+export function deleteAgenda(id: string) {
+  commit({ agenda: get().agenda.filter((a) => a.id !== id) });
+  emit({ table: "agenda", id, deleted: true });
 }
 
 // ---------- Clients ----------
@@ -386,8 +407,8 @@ export function updateSettings(patch: Partial<Settings>) {
 }
 
 export function exportData() {
-  const { clients, docs, catalog, settings } = get();
-  return JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), clients, docs, catalog, settings }, null, 2);
+  const { clients, docs, catalog, agenda, settings } = get();
+  return JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), clients, docs, catalog, agenda, settings }, null, 2);
 }
 
 export function importData(json: string) {
@@ -397,11 +418,13 @@ export function importData(json: string) {
     clients: p.clients,
     docs: p.docs,
     catalog: p.catalog ?? [],
+    agenda: p.agenda ?? [],
     settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
   });
   p.clients.forEach((c: Client) => emit({ table: "clients", id: c.id }));
   p.docs.forEach((d: Doc) => emit({ table: "docs", id: d.id }));
   (p.catalog ?? []).forEach((c: CatalogItem) => emit({ table: "catalog", id: c.id }));
+  (p.agenda ?? []).forEach((a: AgendaItem) => emit({ table: "agenda", id: a.id }));
   emit({ table: "settings", id: "me" });
 }
 

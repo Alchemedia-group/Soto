@@ -7,12 +7,14 @@ import { useStore } from "@/lib/store";
 import { dismissNotice, startSync, useSync } from "@/lib/sync";
 import { LoginScreen } from "./AuthGate";
 import { initTheme } from "@/lib/theme";
+import { ReminderEngine } from "./ReminderEngine";
 
 const NAV = [
   { href: "/", label: "Inicio", icon: "home", phone: true },
   { href: "/clientes", label: "Clientes", icon: "users", phone: true },
   { href: "/presupuestos", label: "Presupuestos", short: "Presup.", icon: "quote", phone: true },
   { href: "/facturas", label: "Facturas", icon: "invoice", phone: true },
+  { href: "/agenda", label: "Agenda", icon: "calendar", phone: true },
   { href: "/catalogo", label: "Catálogo", icon: "tag", phone: true },
   { href: "/ajustes", label: "Ajustes", icon: "cog", phone: true },
 ];
@@ -86,6 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       )}
+      <ReminderEngine />
       <nav className="tabbar">{mk(NAV.filter((n) => n.phone), true)}</nav>
     </div>
   );

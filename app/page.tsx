@@ -7,6 +7,7 @@ import { DOC_LABEL } from "@/lib/types";
 import { NewDocButton, StatusBadge, isOverdue } from "@/components/DocBits";
 import { ReminderButtons } from "@/components/Reminder";
 import { Logo } from "@/components/Logo";
+import { groupAgenda, localISO, whenLabel } from "@/lib/agenda";
 import { Progress } from "@/components/Payments";
 import { allPayments, balanceOf, depositAmount, hasLiveInvoice, paidOf, payState } from "@/lib/payments";
 import { daysOverdue } from "@/lib/reminder";
@@ -14,7 +15,7 @@ import { daysOverdue } from "@/lib/reminder";
 const dayISO14 = () => { const d = new Date(); d.setDate(d.getDate() - 14); return d.toISOString().slice(0, 10); };
 
 export default function Dashboard() {
-  const { ready, docs, clients, settings } = useStore();
+  const { ready, docs, clients, settings, agenda } = useStore();
   const router = useRouter();
   if (!ready) return null;
 
@@ -32,6 +33,8 @@ export default function Dashboard() {
   const monthBilled = invoices.filter((d) => d.status !== "draft" && d.status !== "cancelled" && d.date.startsWith(month));
   const openQuotes = docs.filter((d) => d.type === "quote" && d.status === "sent");
   const recent = docs.slice(0, 6);
+  const ag = groupAgenda(agenda);
+  const agendaNext = [...ag.overdue, ...ag.today, ...ag.tomorrow, ...ag.week, ...ag.later].slice(0, 5);
   const since = dayISO14();
   const answers = docs.filter((q) => q.type === "quote" && q.response && q.response.at.slice(0, 10) >= since).sort((a, b) => b.response!.at.localeCompare(a.response!.at)).slice(0, 5);
   const toInvoice = docs.filter((q) => q.type === "quote" && q.status === "accepted" && !docs.some((i) => i.fromQuoteId === q.id && i.status !== "cancelled"));
@@ -59,6 +62,27 @@ export default function Dashboard() {
         <NewDocButton type="quote" />
         <NewDocButton type="invoice" primary={false} />
         <button className="btn" onClick={() => router.push(`/clientes/${addClient({ name: "Nuevo cliente" }).id}`)}>Nuevo cliente</button>
+      </div>
+
+      <div className="card">
+        <div className="row between"><h2 style={{ margin: 0 }}>Agenda</h2><Link className="btn sm" href="/agenda">Abrir agenda</Link></div>
+        {agendaNext.length === 0 ? (
+          <div className="muted" style={{ marginTop: ".5rem" }}>No tienes citas pendientes. <Link href="/agenda"><u>Anota una</u></Link>.</div>
+        ) : (
+          <div className="list">
+            {agendaNext.map((a) => (
+              <Link key={a.id} href="/agenda">
+                <span>
+                  <strong>{a.title || "(sin título)"}</strong>
+                  <div className="muted" style={{ fontSize: ".85rem", color: a.date < localISO() ? "var(--danger)" : undefined }}>
+                    {whenLabel(a)}{a.clientId ? ` · ${clientName(clients, a.clientId)}` : ""}
+                  </div>
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+        {ag.notes.length > 0 && <div className="muted sm" style={{ marginTop: ".5rem" }}>{ag.notes.length} {ag.notes.length === 1 ? "nota" : "notas"} sin fecha</div>}
       </div>
 
       {inProgress.length > 0 && (

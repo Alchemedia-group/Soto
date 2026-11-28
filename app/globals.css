@@ -169,3 +169,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .progress { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .progress > div { height: 100%; background: var(--brand); border-radius: 99px; transition: width .25s; }
 .progress > div.full { background: var(--ok); }
+
+/* agenda */
+.check { flex: 0 0 auto; width: 28px; height: 28px; min-height: 28px; margin-top: 2px; border-radius: 8px; border: 2px solid var(--muted); background: var(--card); color: var(--on-brand); font-weight: 800; cursor: pointer; padding: 0; line-height: 1; }
+.check.on { background: var(--ok); border-color: var(--ok); }
+.agenda-main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.agenda-row { border-bottom: 1px solid var(--line); } .agenda-row:last-child { border-bottom: 0; }
+.agenda-row .item { border-bottom: 0; }
+.sm { font-size: .85rem; }
