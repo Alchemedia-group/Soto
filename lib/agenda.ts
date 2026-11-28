@@ -134,3 +134,21 @@ export function parseQuick(text: string, now = new Date()): { date?: string; tim
   }
   return out;
 }
+
+// ---------- month calendar ----------
+export const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const monthTitle = (ym: string) => `${MESES_LARGOS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+export function shiftMonth(ym: string, n: number): string {
+  const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1, 12);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+/** The days shown for a month: whole weeks, Monday first, including the tail of the previous month and the start of the next. */
+export function monthCells(ym: string): { iso: string; inMonth: boolean }[] {
+  const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1;
+  const lead = (new Date(y, m, 1, 12).getDay() + 6) % 7;
+  const total = Math.ceil((lead + new Date(y, m + 1, 0, 12).getDate()) / 7) * 7;
+  return Array.from({ length: total }, (_, i) => {
+    const d = new Date(y, m, 1 - lead + i, 12);
+    return { iso: localISO(d), inMonth: d.getMonth() === m };
+  });
+}

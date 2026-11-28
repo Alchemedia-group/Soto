@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { addAgenda, clientName, deleteAgenda, updateAgenda, useStore } from "@/lib/store";
-import { defaultRemind, groupAgenda, localISO, addDaysISO, parseQuick, remindLabel, remindOptions, whenLabel, type Groups } from "@/lib/agenda";
+import { defaultRemind, groupAgenda, localISO, addDaysISO, monthCells, monthTitle, parseQuick, remindLabel, remindOptions, shiftMonth, whenLabel, dayLabel, type Groups } from "@/lib/agenda";
 import { enableNotifications, isApp, notifState, nativeBridge, type NotifState } from "@/lib/notify";
 import type { AgendaItem, Client } from "@/lib/types";
 
@@ -66,6 +66,46 @@ function Row({ a, clients, today, open, onOpen }: { a: AgendaItem; clients: Clie
   );
 }
 
+/** The whole month as a calendar; tap a day to see (and add) what is on it. */
+function MonthCalendar({ agenda, today, month, day, setMonth, setDay }: { agenda: AgendaItem[]; today: string; month: string; day: string; setMonth: (m: string) => void; setDay: (d: string) => void }) {
+  const by = new Map<string, AgendaItem[]>();
+  for (const a of agenda) if (a.date) by.set(a.date, [...(by.get(a.date) ?? []), a]);
+  by.forEach((l) => l.sort((x, y) => (x.time || "08:00").localeCompare(y.time || "08:00")));
+  const cls = (a: AgendaItem, iso: string) => (a.done ? "done" : iso < today ? "over" : "");
+  return (
+    <div className="card">
+      <div className="row between wrap" style={{ marginBottom: ".6rem" }}>
+        <div className="row">
+          <button type="button" className="btn sm" aria-label="Mes anterior" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
+          <h2 style={{ margin: 0, minWidth: "9.5rem", textAlign: "center", textTransform: "capitalize" }} aria-live="polite">{monthTitle(month)}</h2>
+          <button type="button" className="btn sm" aria-label="Mes siguiente" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+        </div>
+        <button type="button" className="btn sm" onClick={() => { setMonth(today.slice(0, 7)); setDay(today); }}>Hoy</button>
+      </div>
+      <div className="cal" role="grid" aria-label={monthTitle(month)}>
+        {["L", "M", "X", "J", "V", "S", "D"].map((d) => <div key={d} className="cal-h">{d}</div>)}
+        {monthCells(month).map(({ iso, inMonth }) => {
+          const items = by.get(iso) ?? [];
+          const dn = Number(iso.slice(8));
+          return (
+            <button key={iso} type="button" role="gridcell" aria-selected={iso === day} data-date={iso}
+              aria-label={`${dn} de ${monthTitle(iso.slice(0, 7)).split(" ")[0]}${items.length ? `, ${items.length} ${items.length === 1 ? "cita" : "citas"}` : ""}`}
+              className={`cal-day${inMonth ? "" : " out"}${iso === today ? " today" : ""}${iso === day ? " sel" : ""}`}
+              onClick={() => { setDay(iso); if (iso.slice(0, 7) !== month) setMonth(iso.slice(0, 7)); }}>
+              <span className="cal-n">{dn}</span>
+              <span className="cal-evs">
+                {items.slice(0, 3).map((a) => <span key={a.id} className={`cal-ev ${cls(a, iso)}`}>{a.time ? `${a.time} ` : ""}{a.title}</span>)}
+                {items.length > 3 && <span className="cal-more">+{items.length - 3} más</span>}
+              </span>
+              <span className="cal-dots">{items.slice(0, 4).map((a) => <i key={a.id} className={cls(a, iso)} />)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function Agenda() {
   const { ready, agenda, clients } = useStore();
   const [d, setD] = useState<Draft>(EMPTY);
@@ -73,6 +113,11 @@ export default function Agenda() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [ns, setNs] = useState<NotifState>("off");
+  const [view, setViewState] = useState<"list" | "month">("list");
+  const [month, setMonth] = useState(localISO().slice(0, 7));
+  const [day, setDay] = useState(localISO());
+  useEffect(() => { try { if (localStorage.getItem("soto:agenda:view") === "month") setViewState("month"); } catch {} }, []);
+  const setView = (v: "list" | "month") => { setViewState(v); try { localStorage.setItem("soto:agenda:view", v); } catch {} };
   useEffect(() => {
     const upd = () => setNs(notifState());
     upd();
@@ -109,37 +154,35 @@ export default function Agenda() {
   );
 
   const nothing = !agenda.length;
-  return (
-    <div className="stack">
-      <div><h1>Agenda</h1><p className="muted" style={{ margin: 0 }}>Escribe aquí tus citas y notas. Si les pones fecha, te avisamos.</p></div>
-
-      <form className="card stack" onSubmit={add}>
-        <div>
-          <label htmlFor="ag-title">Nueva cita o nota</label>
-          <input id="ag-title" value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Ej. mañana 10:30 visita a Casa García" autoComplete="off" enterKeyHint="done" />
-          <div className="muted sm" style={{ marginTop: 4 }}>Puedes escribir “mañana”, “el viernes a las 9” o “15/12” y se rellena solo la fecha.</div>
-        </div>
-        <div className="row wrap">
-          <button type="button" className={`chip ${d.date === today ? "on" : ""}`} onClick={() => patch({ date: today, remind: d.remind ?? defaultRemind(!!d.time) })}>Hoy</button>
-          <button type="button" className={`chip ${d.date === addDaysISO(today, 1) ? "on" : ""}`} onClick={() => patch({ date: addDaysISO(today, 1), remind: d.remind ?? defaultRemind(!!d.time) })}>Mañana</button>
-          <button type="button" className="chip" onClick={() => setMore((m) => !m)}>{more ? "Menos" : "Cliente y detalles"}</button>
-        </div>
-        <WhenFields v={d} set={patch} />
-        {more && (
-          <>
-            <div><label>Cliente (opcional)</label>
-              <select value={d.clientId} onChange={(e) => patch({ clientId: e.target.value })}>
-                <option value="">— Ninguno —</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select></div>
-            <div><label>Detalles</label><textarea value={d.text} onChange={(e) => patch({ text: e.target.value })} placeholder="Dirección, lo que hay que llevar, teléfono…" /></div>
-          </>
-        )}
-        <div className="row wrap">
-          <button className="btn primary" disabled={!d.title.trim()}>Añadir</button>
-          {msg && <span role="status" style={{ color: "var(--ok)" }}>{msg}</span>}
-        </div>
-      </form>
-
+  const formCard = (
+    <form id="agform" className="card stack" onSubmit={add}>
+      <div>
+        <label htmlFor="ag-title">Nueva cita o nota</label>
+        <input id="ag-title" value={d.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Ej. mañana 10:30 visita a Casa García" autoComplete="off" enterKeyHint="done" />
+        <div className="muted sm" style={{ marginTop: 4 }}>Puedes escribir “mañana”, “el viernes a las 9” o “15/12” y se rellena solo la fecha.</div>
+      </div>
+      <div className="row wrap">
+        <button type="button" className={`chip ${d.date === today ? "on" : ""}`} onClick={() => patch({ date: today, remind: d.remind ?? defaultRemind(!!d.time) })}>Hoy</button>
+        <button type="button" className={`chip ${d.date === addDaysISO(today, 1) ? "on" : ""}`} onClick={() => patch({ date: addDaysISO(today, 1), remind: d.remind ?? defaultRemind(!!d.time) })}>Mañana</button>
+        <button type="button" className="chip" onClick={() => setMore((m) => !m)}>{more ? "Menos" : "Cliente y detalles"}</button>
+      </div>
+      <WhenFields v={d} set={patch} />
+      {more && (
+        <>
+          <div><label>Cliente (opcional)</label>
+            <select value={d.clientId} onChange={(e) => patch({ clientId: e.target.value })}>
+              <option value="">— Ninguno —</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></div>
+          <div><label>Detalles</label><textarea value={d.text} onChange={(e) => patch({ text: e.target.value })} placeholder="Dirección, lo que hay que llevar, teléfono…" /></div>
+        </>
+      )}
+      <div className="row wrap">
+        <button className="btn primary" disabled={!d.title.trim()}>Añadir</button>
+        {msg && <span role="status" style={{ color: "var(--ok)" }}>{msg}</span>}
+      </div>
+    </form>
+  );
+  const notifCard = (
       <div className="card stack">
         <div><strong>Avisos en este dispositivo</strong>
           <div className="muted">
@@ -154,14 +197,50 @@ export default function Agenda() {
         {(ns === "off" || ns === "app-off") && <div><button className="btn" onClick={async () => { setNs(await enableNotifications()); if (isApp()) setTimeout(() => setNs(notifState()), 1500); }}>Activar avisos</button>
           {ns === "app-off" && nativeBridge()?.openNotificationSettings && <button className="btn" style={{ marginLeft: ".5rem" }} onClick={() => nativeBridge()!.openNotificationSettings!()}>Abrir ajustes de avisos</button>}</div>}
       </div>
+  );
+  const dayItems = agenda.filter((a) => a.date === day).sort((x, y) => (x.time || "08:00").localeCompare(y.time || "08:00"));
+  function addOnDay() {
+    patch({ date: day, remind: d.remind ?? defaultRemind(!!d.time) });
+    setTimeout(() => { const el = document.getElementById("ag-title"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus(); }, 50);
+  }
+  return (
+    <div className="stack">
+      <div><h1>Agenda</h1><p className="muted" style={{ margin: 0 }}>Escribe aquí tus citas y notas. Si les pones fecha, te avisamos.</p></div>
 
-      {nothing && <div className="card empty">Aún no hay nada en la agenda. Escribe arriba tu primera cita o nota.</div>}
-      {section("Atrasadas", g.overdue, "bad")}
-      {section("Hoy", g.today)}
-      {section("Mañana", g.tomorrow)}
-      {section("Próximos 7 días", g.week)}
-      {section("Más adelante", g.later)}
-      {section("Notas", g.notes)}
+      <div className="chips" role="radiogroup" aria-label="Vista de la agenda">
+        <button type="button" role="radio" aria-checked={view === "list"} className={`chip ${view === "list" ? "on" : ""}`} onClick={() => setView("list")}>Lista</button>
+        <button type="button" role="radio" aria-checked={view === "month"} className={`chip ${view === "month" ? "on" : ""}`} onClick={() => setView("month")}>Mes</button>
+      </div>
+
+      {view === "month" ? (
+        <>
+          <MonthCalendar agenda={agenda} today={today} month={month} day={day} setMonth={setMonth} setDay={setDay} />
+          <div className="card">
+            <div className="row between wrap">
+              <h2 style={{ margin: 0 }}>{dayLabel(day, today)} <span className="muted" style={{ fontWeight: 500, fontSize: ".9rem" }}>· {Number(day.slice(8))} de {monthTitle(day.slice(0, 7)).split(" ")[0]}</span></h2>
+              <button type="button" className="btn sm primary" onClick={addOnDay}>Añadir en este día</button>
+            </div>
+            {dayItems.length ? (
+              <div className="list">{dayItems.map((a) => <Row key={a.id} a={a} clients={clients} today={today} open={openId === a.id} onOpen={setOpenId} />)}</div>
+            ) : <div className="muted" style={{ marginTop: ".5rem" }}>Nada anotado este día.</div>}
+          </div>
+          {formCard}
+          {notifCard}
+          {section("Notas", g.notes)}
+        </>
+      ) : (
+        <>
+          {formCard}
+          {notifCard}
+          {nothing && <div className="card empty">Aún no hay nada en la agenda. Escribe arriba tu primera cita o nota.</div>}
+          {section("Atrasadas", g.overdue, "bad")}
+          {section("Hoy", g.today)}
+          {section("Mañana", g.tomorrow)}
+          {section("Próximos 7 días", g.week)}
+          {section("Más adelante", g.later)}
+          {section("Notas", g.notes)}
+        </>
+      )}
       {g.done.length > 0 && (
         <details className="card">
           <summary style={{ cursor: "pointer", fontWeight: 700 }}>Hechas ({g.done.length})</summary>

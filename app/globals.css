@@ -177,3 +177,21 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .agenda-row { border-bottom: 1px solid var(--line); } .agenda-row:last-child { border-bottom: 0; }
 .agenda-row .item { border-bottom: 0; }
 .sm { font-size: .85rem; }
+
+/* agenda: month calendar */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-h { text-align: center; font-size: .75rem; font-weight: 700; color: var(--muted); padding: .2rem 0; }
+.cal-day { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 78px; padding: .3rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.cal-day.out { opacity: .45; }
+.cal-day.today .cal-n { background: var(--brand); color: var(--on-brand); border-radius: 99px; }
+.cal-day.sel { outline: 2px solid var(--brand); outline-offset: -2px; background: var(--brand-l); }
+.cal-n { font-size: .8rem; font-weight: 700; min-width: 1.5rem; height: 1.5rem; line-height: 1.5rem; text-align: center; align-self: flex-start; }
+.cal-evs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-ev { display: block; font-size: .7rem; line-height: 1.25; padding: 1px 4px; border-radius: 5px; background: var(--brand); color: var(--on-brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev.over { background: var(--danger); color: #fff; }
+.cal-ev.done { background: var(--line); color: var(--muted); text-decoration: line-through; }
+.cal-more { font-size: .68rem; color: var(--muted); padding-left: 4px; }
+.cal-dots { display: none; gap: 3px; justify-content: center; flex-wrap: wrap; }
+.cal-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
+.cal-dots i.over { background: var(--danger); } .cal-dots i.done { background: var(--muted); opacity: .6; }
+@media (max-width: 640px) { .cal-day { min-height: 52px; align-items: center; } .cal-n { align-self: center; } .cal-evs { display: none; } .cal-dots { display: flex; } }
