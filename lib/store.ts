@@ -8,7 +8,10 @@ import {
   type Doc,
   type DocType,
   type Line,
+  type NoteEntry,
+  type Notebook,
   type Payment,
+  QUICK_NOTEBOOK_ID,
   type Settings,
 } from "./types";
 import { addDays, money, norm, today, totals } from "./format";
@@ -20,15 +23,17 @@ export type State = {
   docs: Doc[];
   catalog: CatalogItem[];
   agenda: AgendaItem[];
+  notebooks: Notebook[];
+  entries: NoteEntry[];
   settings: Settings;
 };
 
-export type Table = "clients" | "docs" | "catalog" | "agenda" | "settings";
+export type Table = "clients" | "docs" | "catalog" | "agenda" | "notebooks" | "entries" | "settings";
 /** Emitted for every local edit so the sync layer can push it to the shared database. */
 export type Change = { table: Table; id: string; deleted?: boolean };
 
 const KEY = "soto:v1";
-const SERVER: State = { ready: false, clients: [], docs: [], catalog: [], agenda: [], settings: DEFAULT_SETTINGS };
+const SERVER: State = { ready: false, clients: [], docs: [], catalog: [], agenda: [], notebooks: [], entries: [], settings: DEFAULT_SETTINGS };
 const listeners = new Set<() => void>();
 const changeListeners = new Set<(c: Change) => void>();
 let state: State | null = null;
@@ -51,11 +56,13 @@ function load(): State {
         docs: p.docs ?? [],
         catalog: p.catalog ?? [],
         agenda: p.agenda ?? [],
+        notebooks: p.notebooks ?? [],
+        entries: p.entries ?? [],
         settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
       };
     }
   } catch {}
-  return { ready: true, clients: [], docs: [], catalog: [], agenda: [], settings: DEFAULT_SETTINGS };
+  return { ready: true, clients: [], docs: [], catalog: [], agenda: [], notebooks: [], entries: [], settings: DEFAULT_SETTINGS };
 }
 
 function get(): State {
@@ -65,8 +72,8 @@ function get(): State {
 
 function persist() {
   try {
-    const { clients, docs, catalog, agenda, settings } = get();
-    localStorage.setItem(KEY, JSON.stringify({ clients, docs, catalog, agenda, settings }));
+    const { clients, docs, catalog, agenda, notebooks, entries, settings } = get();
+    localStorage.setItem(KEY, JSON.stringify({ clients, docs, catalog, agenda, notebooks, entries, settings }));
   } catch {}
 }
 
@@ -102,6 +109,8 @@ export function applyRemote(p: {
   docs?: Doc[];
   catalog?: CatalogItem[];
   agenda?: AgendaItem[];
+  notebooks?: Notebook[];
+  entries?: NoteEntry[];
   settings?: Settings;
   removed?: { table: Exclude<Table, "settings">; id: string }[];
 }) {
@@ -122,13 +131,15 @@ export function applyRemote(p: {
     docs: merge(cur.docs, p.docs, rm("docs")),
     catalog: merge(cur.catalog, p.catalog, rm("catalog")),
     agenda: merge(cur.agenda, p.agenda, rm("agenda")),
+    notebooks: merge(cur.notebooks, p.notebooks, rm("notebooks")),
+    entries: merge(cur.entries, p.entries, rm("entries")),
     settings: p.settings ? { ...DEFAULT_SETTINGS, ...p.settings } : cur.settings,
   });
 }
 
 /** Wipe local data (used when a different account signs in or on sign-out). */
 export function resetLocal() {
-  commit({ clients: [], docs: [], catalog: [], agenda: [], settings: DEFAULT_SETTINGS });
+  commit({ clients: [], docs: [], catalog: [], agenda: [], notebooks: [], entries: [], settings: DEFAULT_SETTINGS });
 }
 
 // ---------- Agenda ----------
@@ -145,6 +156,51 @@ export function updateAgenda(id: string, patch: Partial<AgendaItem>) {
 export function deleteAgenda(id: string) {
   commit({ agenda: get().agenda.filter((a) => a.id !== id) });
   emit({ table: "agenda", id, deleted: true });
+}
+
+// ---------- Notas de obra (notebooks + entries) ----------
+export { QUICK_NOTEBOOK_ID };
+/** Creates the built-in "Notas rápidas" notebook if it is not there yet. */
+export function ensureQuickNotebook() {
+  if (get().notebooks.some((n) => n.id === QUICK_NOTEBOOK_ID)) return;
+  const n: Notebook = { id: QUICK_NOTEBOOK_ID, name: "Notas rápidas", clientId: "", status: "active", createdAt: "2000-01-01T00:00:00.000Z" };
+  commit({ notebooks: [...get().notebooks, n] });
+  emit({ table: "notebooks", id: n.id });
+}
+export function addNotebook(data: { name: string; clientId?: string }): Notebook {
+  const n: Notebook = { name: data.name, clientId: data.clientId ?? "", status: "active", id: uid(), createdAt: new Date().toISOString() };
+  commit({ notebooks: [n, ...get().notebooks] });
+  emit({ table: "notebooks", id: n.id });
+  return n;
+}
+export function updateNotebook(id: string, patch: Partial<Notebook>) {
+  commit({ notebooks: get().notebooks.map((n) => (n.id === id ? { ...n, ...patch } : n)) });
+  emit({ table: "notebooks", id });
+}
+export function addEntry(data: Partial<Omit<NoteEntry, "id" | "createdAt">> & { notebookId: string; kind: NoteEntry["kind"] }): NoteEntry {
+  if (data.notebookId === QUICK_NOTEBOOK_ID) ensureQuickNotebook();
+  const e: NoteEntry = { date: today(), hours: 0, title: "", qty: 0, text: "", done: false, ...data, id: uid(), createdAt: new Date().toISOString() };
+  commit({ entries: [e, ...get().entries] });
+  emit({ table: "entries", id: e.id });
+  return e;
+}
+export function updateEntry(id: string, patch: Partial<NoteEntry>) {
+  commit({ entries: get().entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) });
+  emit({ table: "entries", id });
+}
+export function deleteEntry(id: string) {
+  commit({ entries: get().entries.filter((e) => e.id !== id) });
+  emit({ table: "entries", id, deleted: true });
+}
+/** The loose agenda notes (no date) now live in "Notas rápidas". Same ids, so two devices doing this at once agree. */
+export function moveLooseNotes() {
+  const loose = get().agenda.filter((a) => !a.date);
+  if (!loose.length) return;
+  ensureQuickNotebook();
+  const have = new Set(get().entries.map((e) => e.id));
+  const add: NoteEntry[] = loose.filter((a) => !have.has(a.id)).map((a) => ({ id: a.id, notebookId: QUICK_NOTEBOOK_ID, kind: "note" as const, date: a.createdAt.slice(0, 10), hours: 0, title: a.title, qty: 0, text: a.text, done: a.done, createdAt: a.createdAt }));
+  if (add.length) { commit({ entries: [...add, ...get().entries] }); add.forEach((e) => emit({ table: "entries", id: e.id })); }
+  loose.forEach((a) => deleteAgenda(a.id));
 }
 
 // ---------- Clients ----------
@@ -407,8 +463,8 @@ export function updateSettings(patch: Partial<Settings>) {
 }
 
 export function exportData() {
-  const { clients, docs, catalog, agenda, settings } = get();
-  return JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), clients, docs, catalog, agenda, settings }, null, 2);
+  const { clients, docs, catalog, agenda, notebooks, entries, settings } = get();
+  return JSON.stringify({ version: 4, exportedAt: new Date().toISOString(), clients, docs, catalog, agenda, notebooks, entries, settings }, null, 2);
 }
 
 export function importData(json: string) {
@@ -419,12 +475,16 @@ export function importData(json: string) {
     docs: p.docs,
     catalog: p.catalog ?? [],
     agenda: p.agenda ?? [],
+    notebooks: p.notebooks ?? [],
+    entries: p.entries ?? [],
     settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
   });
   p.clients.forEach((c: Client) => emit({ table: "clients", id: c.id }));
   p.docs.forEach((d: Doc) => emit({ table: "docs", id: d.id }));
   (p.catalog ?? []).forEach((c: CatalogItem) => emit({ table: "catalog", id: c.id }));
   (p.agenda ?? []).forEach((a: AgendaItem) => emit({ table: "agenda", id: a.id }));
+  (p.notebooks ?? []).forEach((n: Notebook) => emit({ table: "notebooks", id: n.id }));
+  (p.entries ?? []).forEach((e: NoteEntry) => emit({ table: "entries", id: e.id }));
   emit({ table: "settings", id: "me" });
 }
 

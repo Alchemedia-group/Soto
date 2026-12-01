@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addClient, clientName, quoteToInvoice, useStore } from "@/lib/store";
+import { addClient, clientName, QUICK_NOTEBOOK_ID, quoteToInvoice, useStore } from "@/lib/store";
 import { docNumber, fmtDate, money, totals } from "@/lib/format";
 import { DOC_LABEL } from "@/lib/types";
 import { NewDocButton, StatusBadge, isOverdue } from "@/components/DocBits";
@@ -15,7 +15,7 @@ import { daysOverdue } from "@/lib/reminder";
 const dayISO14 = () => { const d = new Date(); d.setDate(d.getDate() - 14); return d.toISOString().slice(0, 10); };
 
 export default function Dashboard() {
-  const { ready, docs, clients, settings, agenda } = useStore();
+  const { ready, docs, clients, settings, agenda, entries, notebooks } = useStore();
   const router = useRouter();
   if (!ready) return null;
 
@@ -34,6 +34,8 @@ export default function Dashboard() {
   const openQuotes = docs.filter((d) => d.type === "quote" && d.status === "sent");
   const recent = docs.slice(0, 6);
   const ag = groupAgenda(agenda);
+  const quickNotes = entries.filter((e) => e.notebookId === QUICK_NOTEBOOK_ID && e.kind === "note" && !e.done).length;
+  const activeNotebooks = notebooks.filter((n) => n.id !== QUICK_NOTEBOOK_ID && n.status !== "closed").length;
   const agendaNext = [...ag.overdue, ...ag.today, ...ag.tomorrow, ...ag.week, ...ag.later].slice(0, 5);
   const since = dayISO14();
   const answers = docs.filter((q) => q.type === "quote" && q.response && q.response.at.slice(0, 10) >= since).sort((a, b) => b.response!.at.localeCompare(a.response!.at)).slice(0, 5);
@@ -82,7 +84,7 @@ export default function Dashboard() {
             ))}
           </div>
         )}
-        {ag.notes.length > 0 && <div className="muted sm" style={{ marginTop: ".5rem" }}>{ag.notes.length} {ag.notes.length === 1 ? "nota" : "notas"} sin fecha</div>}
+        {(quickNotes > 0 || activeNotebooks > 0) && <div className="muted sm" style={{ marginTop: ".5rem" }}>{[activeNotebooks > 0 && `${activeNotebooks} ${activeNotebooks === 1 ? "cuaderno activo" : "cuadernos activos"}`, quickNotes > 0 && `${quickNotes} ${quickNotes === 1 ? "nota rápida pendiente" : "notas rápidas pendientes"}`].filter(Boolean).join(" · ")}</div>}
       </div>
 
       {inProgress.length > 0 && (

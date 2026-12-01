@@ -61,6 +61,23 @@ export type AgendaItem = {
   createdAt: string;
 };
 
+/** Notas de obra: a notebook per job / subcontract, with entries of hours worked, material used and plain notes. No prices here. */
+export type Notebook = { id: string; name: string; clientId: string; status: "active" | "closed"; createdAt: string };
+export type NoteEntry = {
+  id: string;
+  notebookId: string;
+  kind: "hours" | "material" | "note";
+  date: string; // yyyy-mm-dd
+  hours: number; // kind hours
+  title: string; // what was done / the material / the note
+  qty: number; // kind material
+  text: string; // extra details
+  done: boolean; // notes can be ticked off
+  createdAt: string;
+};
+/** The built-in notebook for loose notes (always the same id, so every device agrees on it). */
+export const QUICK_NOTEBOOK_ID = "00000000-0000-4000-8000-0000000000a1";
+
 export type DocType = "quote" | "invoice";
 export type DocStatus = "draft" | "sent" | "accepted" | "rejected" | "paid" | "cancelled";
 

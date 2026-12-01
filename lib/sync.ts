@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase, syncEnabled } from "./supabase";
 import { applyRemote, getState, onChange, resetLocal, type Table } from "./store";
-import type { AgendaItem, CatalogItem, Client, Doc, Settings } from "./types";
+import type { AgendaItem, CatalogItem, Client, Doc, NoteEntry, Notebook, Settings } from "./types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -81,7 +81,18 @@ const fromAgenda = (a: AgendaItem): Row => ({
   id: a.id, title: a.title, text: a.text, date: a.date || null, time: a.time || null, remind: a.remind, client_id: a.clientId || null, done: a.done, created_at: a.createdAt, deleted_at: null,
 });
 
-const DB: Record<Exclude<Table, "settings">, string> = { clients: "clients", docs: "docs", catalog: "catalog_items", agenda: "agenda" };
+const toNotebook = (r: Row): Notebook => ({ id: r.id, name: r.name ?? "", clientId: r.client_id ?? "", status: r.status === "closed" ? "closed" : "active", createdAt: r.created_at });
+const fromNotebook = (n: Notebook): Row => ({ id: n.id, name: n.name, client_id: n.clientId || null, status: n.status, created_at: n.createdAt, deleted_at: null });
+const toEntry = (r: Row): NoteEntry => ({
+  id: r.id, notebookId: r.notebook_id, kind: r.kind, date: r.date ?? "", hours: Number(r.hours) || 0, title: r.title ?? "", qty: Number(r.qty) || 0, text: r.text ?? "", done: !!r.done, createdAt: r.created_at,
+});
+const fromEntry = (e: NoteEntry): Row => ({
+  id: e.id, notebook_id: e.notebookId, kind: e.kind, date: e.date || null, hours: e.hours, title: e.title, qty: e.qty, text: e.text, done: e.done, created_at: e.createdAt, deleted_at: null,
+});
+
+const DB: Record<Exclude<Table, "settings">, string> = { clients: "clients", docs: "docs", catalog: "catalog_items", agenda: "agenda", notebooks: "notebooks", entries: "notebook_entries" };
+/** Tables added after launch: if the database does not have them yet, the rest keeps syncing and their edits wait. */
+const OPTIONAL_TABLES = new Set(["agenda", "notebooks", "notebook_entries"]);
 
 // ---------- dirty queue (survives reloads / offline) ----------
 type Dirty = { deleted: boolean; seq: number };
@@ -132,7 +143,7 @@ export async function push() {
   try {
     const batch = [...dirty.entries()];
     const st = getState();
-    const upserts: Record<string, Row[]> = { clients: [], docs: [], catalog_items: [], agenda: [] };
+    const upserts: Record<string, Row[]> = { clients: [], docs: [], catalog_items: [], agenda: [], notebooks: [], notebook_entries: [] };
     let settingsRow: Row | null = null;
     const deletes: { table: string; id: string }[] = [];
     for (const [k, v] of batch) {
@@ -143,17 +154,19 @@ export async function push() {
       if (t === "docs") { const d = st.docs.find((x) => x.id === id); if (d) upserts.docs.push(fromDoc(d)); }
       if (t === "catalog") { const c = st.catalog.find((x) => x.id === id); if (c) upserts.catalog_items.push(fromItem(c)); }
       if (t === "agenda") { const a = st.agenda.find((x) => x.id === id); if (a) upserts.agenda.push(fromAgenda(a)); }
+      if (t === "notebooks") { const n = st.notebooks.find((x) => x.id === id); if (n) upserts.notebooks.push(fromNotebook(n)); }
+      if (t === "entries") { const e = st.entries.find((x) => x.id === id); if (e) upserts.notebook_entries.push(fromEntry(e)); }
     }
     held.clear();
     for (const [table, rows] of Object.entries(upserts)) {
       if (!rows.length) continue;
       const { error } = await supabase.from(table).upsert(rows, { onConflict: "id" });
-      if (error && table === "agenda" && missingTable(error)) { rows.forEach((r) => held.add(dkey("agenda", r.id))); continue; }
+      if (error && OPTIONAL_TABLES.has(table) && missingTable(error)) { const t2 = table === "notebook_entries" ? "entries" : (table as Table); rows.forEach((r) => held.add(dkey(t2, r.id))); continue; }
       if (error) throw error;
     }
     for (const d of deletes) {
       const { error } = await supabase.from(d.table).update({ deleted_at: new Date().toISOString() }).eq("id", d.id);
-      if (error && d.table === "agenda" && missingTable(error)) { held.add(dkey("agenda", d.id)); continue; }
+      if (error && OPTIONAL_TABLES.has(d.table) && missingTable(error)) { held.add(dkey(d.table === "notebook_entries" ? "entries" : (d.table as Table), d.id)); continue; }
       if (error) throw error;
     }
     if (settingsRow) {
@@ -185,11 +198,11 @@ export async function pull() {
   if (!supabase || !uidNow || pulling) return;
   pulling = true;
   try {
-    const out: Parameters<typeof applyRemote>[0] = { removed: [], clients: [], docs: [], catalog: [], agenda: [] };
-    for (const t of ["clients", "docs", "catalog", "agenda"] as const) {
+    const out: Parameters<typeof applyRemote>[0] = { removed: [], clients: [], docs: [], catalog: [], agenda: [], notebooks: [], entries: [] };
+    for (const t of ["clients", "docs", "catalog", "agenda", "notebooks", "entries"] as const) {
       const since = lsGet(sinceKey(t)) ?? "1970-01-01T00:00:00Z";
       const { data, error } = await supabase.from(DB[t]).select("*").gt("updated_at", since).order("updated_at", { ascending: true }).limit(1000);
-      if (error && t === "agenda" && missingTable(error)) continue; // not set up in the database yet: carry on with the rest
+      if (error && OPTIONAL_TABLES.has(DB[t]) && missingTable(error)) continue; // not set up in the database yet: carry on with the rest
       if (error) throw error;
       let max = since;
       for (const r of data ?? []) {
@@ -199,6 +212,8 @@ export async function pull() {
         else if (t === "clients") out.clients!.push(toClient(r));
         else if (t === "docs") out.docs!.push(toDoc(r));
         else if (t === "agenda") out.agenda!.push(toAgenda(r));
+        else if (t === "notebooks") out.notebooks!.push(toNotebook(r));
+        else if (t === "entries") out.entries!.push(toEntry(r));
         else out.catalog!.push(toItem(r));
       }
       lsSet(sinceKey(t), max);
@@ -258,6 +273,8 @@ async function onSession(userId: string, email: string) {
     st.docs.forEach((d) => dirty.set(dkey("docs", d.id), { deleted: false, seq: ++seq }));
     st.catalog.forEach((c) => dirty.set(dkey("catalog", c.id), { deleted: false, seq: ++seq }));
     st.agenda.forEach((a) => dirty.set(dkey("agenda", a.id), { deleted: false, seq: ++seq }));
+    st.notebooks.forEach((n) => dirty.set(dkey("notebooks", n.id), { deleted: false, seq: ++seq }));
+    st.entries.forEach((e) => dirty.set(dkey("entries", e.id), { deleted: false, seq: ++seq }));
     if (st.clients.length || st.docs.length || st.catalog.length || st.agenda.length) dirty.set(dkey("settings", "me"), { deleted: false, seq: ++seq });
     saveDirty();
     lsSet(`soto:migrated:${userId}`, "1");

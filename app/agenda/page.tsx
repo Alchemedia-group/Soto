@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { addAgenda, clientName, deleteAgenda, updateAgenda, useStore } from "@/lib/store";
+import { addAgenda, addEntry, clientName, deleteAgenda, QUICK_NOTEBOOK_ID, updateAgenda, useStore } from "@/lib/store";
+import { NotebooksTab } from "@/components/Notebooks";
 import { defaultRemind, groupAgenda, localISO, addDaysISO, monthCells, monthTitle, parseQuick, remindLabel, remindOptions, shiftMonth, whenLabel, dayLabel, type Groups } from "@/lib/agenda";
 import { enableNotifications, isApp, notifState, nativeBridge, type NotifState } from "@/lib/notify";
 import type { AgendaItem, Client } from "@/lib/types";
@@ -113,10 +114,12 @@ export default function Agenda() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [ns, setNs] = useState<NotifState>("off");
+  const [tab, setTabState] = useState<"citas" | "notas">("citas");
   const [view, setViewState] = useState<"list" | "month">("list");
   const [month, setMonth] = useState(localISO().slice(0, 7));
   const [day, setDay] = useState(localISO());
-  useEffect(() => { try { if (localStorage.getItem("soto:agenda:view") === "month") setViewState("month"); } catch {} }, []);
+  useEffect(() => { try { if (localStorage.getItem("soto:agenda:view") === "month") setViewState("month"); if (localStorage.getItem("soto:agenda:tab") === "notas") setTabState("notas"); } catch {} }, []);
+  const setTab = (t: "citas" | "notas") => { setTabState(t); try { localStorage.setItem("soto:agenda:tab", t); } catch {} };
   const setView = (v: "list" | "month") => { setViewState(v); try { localStorage.setItem("soto:agenda:view", v); } catch {} };
   useEffect(() => {
     const upd = () => setNs(notifState());
@@ -140,9 +143,10 @@ export default function Agenda() {
       const q = parseQuick(title);
       if (q.date) { date = q.date; time = time || q.time || ""; remind = remind ?? defaultRemind(!!time); said = `Anotado para ${whenLabel({ date, time }, today).toLowerCase()}`; }
     }
-    addAgenda({ title, text: d.text, date, time, remind: date ? remind : null, clientId: d.clientId });
+    if (date) addAgenda({ title, text: d.text, date, time, remind, clientId: d.clientId });
+    else addEntry({ notebookId: QUICK_NOTEBOOK_ID, kind: "note", title, text: d.text }); // no date: it is a note, not an appointment
     setD(EMPTY); setMore(false);
-    setMsg(said || (date ? "Anotado en la agenda" : "Nota guardada"));
+    setMsg(said || (date ? "Anotado en la agenda" : "Guardada en Notas rápidas"));
     setTimeout(() => setMsg(""), 4000);
   }
 
@@ -205,8 +209,14 @@ export default function Agenda() {
   }
   return (
     <div className="stack">
-      <div><h1>Agenda</h1><p className="muted" style={{ margin: 0 }}>Escribe aquí tus citas y notas. Si les pones fecha, te avisamos.</p></div>
+      <div><h1>Agenda</h1><p className="muted" style={{ margin: 0 }}>Tus citas con aviso, y tus cuadernos de notas de obra.</p></div>
 
+      <div className="seg" role="radiogroup" aria-label="Agenda o notas">
+        <button type="button" role="radio" aria-checked={tab === "citas"} className={tab === "citas" ? "on" : ""} onClick={() => setTab("citas")}>Citas</button>
+        <button type="button" role="radio" aria-checked={tab === "notas"} className={tab === "notas" ? "on" : ""} onClick={() => setTab("notas")}>Notas</button>
+      </div>
+
+      {tab === "notas" ? <NotebooksTab /> : (<>
       <div className="chips" role="radiogroup" aria-label="Vista de la agenda">
         <button type="button" role="radio" aria-checked={view === "list"} className={`chip ${view === "list" ? "on" : ""}`} onClick={() => setView("list")}>Lista</button>
         <button type="button" role="radio" aria-checked={view === "month"} className={`chip ${view === "month" ? "on" : ""}`} onClick={() => setView("month")}>Mes</button>
@@ -226,7 +236,6 @@ export default function Agenda() {
           </div>
           {formCard}
           {notifCard}
-          {section("Notas", g.notes)}
         </>
       ) : (
         <>
@@ -238,7 +247,6 @@ export default function Agenda() {
           {section("Mañana", g.tomorrow)}
           {section("Próximos 7 días", g.week)}
           {section("Más adelante", g.later)}
-          {section("Notas", g.notes)}
         </>
       )}
       {g.done.length > 0 && (
@@ -247,6 +255,7 @@ export default function Agenda() {
           <div className="list">{g.done.slice(0, 50).map((a) => <Row key={a.id} a={a} clients={clients} today={today} open={openId === a.id} onOpen={setOpenId} />)}</div>
         </details>
       )}
+      </>)}
     </div>
   );
 }

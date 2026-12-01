@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { clientName, updateAgenda, useStore } from "@/lib/store";
+import { clientName, moveLooseNotes, updateAgenda, useStore } from "@/lib/store";
 import { reminderContent, remindAt, upcomingReminders } from "@/lib/agenda";
 import { nativeBridge, showWebNotification } from "@/lib/notify";
 
@@ -21,6 +21,9 @@ const setFired = (f: Record<string, number>) => {
 export function ReminderEngine() {
   const { ready, agenda, clients } = useStore();
   const [due, setDue] = useState<Due[]>([]);
+
+  // Loose agenda notes (no date) belong in the "Notas rápidas" notebook.
+  useEffect(() => { if (ready) moveLooseNotes(); }, [ready, agenda]);
 
   // 1) Android app: give it the whole upcoming list whenever the agenda changes (it replaces its alarms).
   useEffect(() => {

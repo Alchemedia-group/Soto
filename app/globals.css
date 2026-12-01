@@ -195,3 +195,21 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .cal-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 .cal-dots i.over { background: var(--danger); } .cal-dots i.done { background: var(--muted); opacity: .6; }
 @media (max-width: 640px) { .cal-day { min-height: 52px; align-items: center; } .cal-n { align-self: center; } .cal-evs { display: none; } .cal-dots { display: flex; } }
+
+/* notas de obra */
+.nb-card { display: grid; gap: .4rem; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: .85rem 1rem; color: var(--text); text-decoration: none; }
+.nb-card .name { font-weight: 800; font-size: 1.02rem; }
+.nb-card .stat { display: flex; gap: .4rem; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; font-weight: 700; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+.pill.h { background: var(--info-bg); color: var(--info-fg); } .pill.m { background: var(--warn-bg); color: var(--warn-fg); } .pill.n { background: var(--line); color: var(--muted); }
+.nb-new { border: 1.5px dashed var(--line); border-radius: 14px; padding: .8rem; font: inherit; font-weight: 700; color: var(--brand); background: none; cursor: pointer; min-height: 48px; }
+.seg { display: flex; background: var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 9px; padding: .55rem 0; background: transparent; color: var(--muted); cursor: pointer; min-height: 40px; }
+.seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.ent { display: flex; align-items: flex-start; gap: .7rem; padding: .7rem 0; }
+.ent .ico { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
+.ent .ico.h { background: var(--info-bg); color: var(--info-fg); } .ent .ico.m { background: var(--warn-bg); color: var(--warn-fg); } .ent .ico.n { background: var(--line); color: var(--muted); }
+.ent .amt { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.back-link { font-weight: 700; color: var(--brand); text-decoration: none; }
+.nb-summary { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; font: inherit; font-size: .9rem; margin: 0; }
+.nb-tot .stat .n { font-size: 1.3rem; }
