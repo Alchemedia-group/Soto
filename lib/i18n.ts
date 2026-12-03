@@ -37,7 +37,7 @@ type Words = {
   depositMsg: (amount: string, pct: string) => string; partialMsg: (paid: string, balance: string) => string; paidMsg: string;
   // messages
   greeting: (name: string) => string;
-  sendQuote: (n: string, company: string) => string;
+  sendQuote: (n: string, company: string, total: string) => string;
   sendInvoice: (n: string, company: string, total: string) => string;
   acceptHere: (url: string) => string;
   mailSubject: (kind: "quote" | "invoice", n: string, company: string) => string;
@@ -69,7 +69,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `Para reservar el trabajo solicitamos un anticipo de ${a}${p ? ` (${p} %)` : ""}.`,
     partialMsg: (paid, bal) => `Ya hemos recibido ${paid} a cuenta; queda pendiente ${bal}.`, paidMsg: "Hemos recibido el pago completo. ¡Gracias!",
     greeting: (n) => `Hola${n ? " " + n : ""},`,
-    sendQuote: (n, c) => `te envío el presupuesto ${n} de ${c}.`,
+    sendQuote: (n, c, t) => `te envío el presupuesto ${n} de ${c} por importe de ${t}.`,
     sendInvoice: (n, c, t) => `te envío la factura ${n} de ${c} por importe de ${t}.`,
     acceptHere: (u) => `Puedes revisarlo y aceptarlo aquí: ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Presupuesto" : "Factura"} ${n} – ${c}`,
@@ -105,7 +105,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `To secure the work we ask for a deposit of ${a}${p ? ` (${p}%)` : ""}.`,
     partialMsg: (paid, bal) => `We have received ${paid} on account; ${bal} remains outstanding.`, paidMsg: "We have received your payment in full. Thank you!",
     greeting: (n) => `Hello${n ? " " + n : ""},`,
-    sendQuote: (n, c) => `please find quote ${n} from ${c}.`,
+    sendQuote: (n, c, t) => `please find quote ${n} from ${c} for ${t}.`,
     sendInvoice: (n, c, t) => `please find invoice ${n} from ${c} for ${t}.`,
     acceptHere: (u) => `You can review and accept it here: ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Quote" : "Invoice"} ${n} – ${c}`,
@@ -141,7 +141,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `Zur Reservierung der Arbeiten bitten wir um eine Anzahlung von ${a}${p ? ` (${p} %)` : ""}.`,
     partialMsg: (paid, bal) => `Wir haben ${paid} als Anzahlung erhalten; offen sind noch ${bal}.`, paidMsg: "Wir haben Ihre Zahlung vollständig erhalten. Vielen Dank!",
     greeting: (n) => `Guten Tag${n ? " " + n : ""},`,
-    sendQuote: (n, c) => `anbei das Angebot ${n} von ${c}.`,
+    sendQuote: (n, c, t) => `anbei das Angebot ${n} von ${c} über ${t}.`,
     sendInvoice: (n, c, t) => `anbei die Rechnung ${n} von ${c} über ${t}.`,
     acceptHere: (u) => `Sie können es hier prüfen und annehmen: ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Angebot" : "Rechnung"} ${n} – ${c}`,
@@ -177,7 +177,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `Pour réserver les travaux, nous demandons un acompte de ${a}${p ? ` (${p} %)` : ""}.`,
     partialMsg: (paid, bal) => `Nous avons bien reçu ${paid} à valoir ; il reste ${bal} à régler.`, paidMsg: "Nous avons bien reçu votre paiement intégral. Merci !",
     greeting: (n) => `Bonjour${n ? " " + n : ""},`,
-    sendQuote: (n, c) => `veuillez trouver le devis ${n} de ${c}.`,
+    sendQuote: (n, c, t) => `veuillez trouver le devis ${n} de ${c} d'un montant de ${t}.`,
     sendInvoice: (n, c, t) => `veuillez trouver la facture ${n} de ${c} d'un montant de ${t}.`,
     acceptHere: (u) => `Vous pouvez le consulter et l'accepter ici : ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Devis" : "Facture"} ${n} – ${c}`,
