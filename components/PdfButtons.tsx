@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { canShare, downloadFile, pdfFile, shareFile } from "@/lib/pdf-client";
+import { ensureTranslations } from "@/lib/autotranslate";
+import { getState } from "@/lib/store";
 import type { Client, Doc, Settings } from "@/lib/types";
 
 /** "Descargar PDF" (a real .pdf file) plus "Compartir" where the device has a share sheet (phones). */
@@ -14,7 +16,8 @@ export function PdfButtons({ doc, client, settings, text, acceptUrl }: { doc: Do
     setBusy(kind);
     setMsg("");
     try {
-      const f = await pdfFile(doc, client, settings, acceptUrl);
+      await ensureTranslations(doc.id); // make sure the other language is filled in before building the PDF
+      const f = await pdfFile(getState().docs.find((x) => x.id === doc.id) ?? doc, client, settings, acceptUrl);
       if (kind === "share") {
         if (!(await shareFile(f, text))) {
           downloadFile(f);

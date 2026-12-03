@@ -21,6 +21,8 @@ export type Line = {
   vat: number; // percent
   /** Description in the other languages, shown instead of `description` when the document is sent in that language. */
   tr?: Partial<Record<Lang, string>>;
+  /** For translations made automatically: the Spanish text that was translated. If `tr[lang]` has no entry here, a person wrote it and it is never overwritten. */
+  trSrc?: Partial<Record<Lang, string>>;
 };
 
 export type CatalogItem = {
@@ -95,6 +97,7 @@ export type Doc = {
   /** Language the document is sent in (PDF, messages, client page). Missing = Spanish. */
   lang?: Lang;
   notesTr?: Partial<Record<Lang, string>>;
+  notesTrSrc?: Partial<Record<Lang, string>>; // same idea as Line.trSrc, for the notes
   /** Deposit requested (quotes) and money received so far (quotes and invoices). The invoice inherits both. */
   deposit?: Deposit;
   payments?: Payment[];

@@ -46,6 +46,14 @@ Sin ellas la app funciona en modo local.
 En el panel de Supabase (Authentication → Sign In / Providers → Email) decide si exiges confirmar el email al registrarte y,
 cuando hayas creado tu cuenta, desactiva los registros nuevos ("Allow new users to sign up").
 
+## Traducción automática de documentos
+
+Los conceptos y las notas de un presupuesto o factura se escriben una sola vez, en castellano, y se traducen solos al idioma elegido con DeepL (`app/api/translate/route.ts`). La clave nunca llega al navegador y solo el propietario con sesión iniciada puede usar la ruta.
+
+- Variable de entorno en Vercel: `DEEPL_API_KEY` (clave de DeepL API Free, termina en `:fx`; con una clave de pago usa el servidor de pago solo). Tras añadirla hay que volver a desplegar.
+- Sin la clave, la app sigue funcionando: avisa de que la traducción automática no está activada y deja escribir la traducción a mano.
+- Lo que el propietario corrige a mano nunca se sobrescribe (`Line.trSrc` / `Doc.notesTrSrc` marcan las traducciones automáticas).
+
 ## Limitaciones actuales
 
 - Si dos dispositivos crean un documento sin conexión a la vez pueden repetir el número (p. ej. dos `F-2026-0005`); revísalo si pasa.

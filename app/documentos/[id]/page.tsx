@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { addClient, payRemaining, blankLine, bumpCatalogUse, cancelInvoice, deleteDoc, findCatalogByName, quoteToInvoice, saveLineToCatalog, updateDoc, useStore } from "@/lib/store";
 import { addDays, docNumber, fmtDate, money, phoneForWhatsApp, totals, validDaysOf } from "@/lib/format";
@@ -17,6 +17,8 @@ import { LANGS, langInfo, langOf, untranslated } from "@/lib/i18n";
 import { DepositRequest, PaymentsCard } from "@/components/Payments";
 import { balanceOf, paidOf, payState } from "@/lib/payments";
 import { LineDescription } from "@/components/LineDescription";
+import { ensureTranslations, pendingCount } from "@/lib/autotranslate";
+import { TR_ERROR_TEXT, type TrError } from "@/lib/translate";
 
 const VATS = [21, 10, 4, 0];
 
@@ -26,6 +28,21 @@ export default function Documento() {
   const router = useRouter();
   const [cancelling, setCancelling] = useState(false);
   const [release, setRelease] = useState(true);
+  const [trState, setTrState] = useState<"idle" | "working" | "done" | TrError>("idle");
+  const [trTick, setTrTick] = useState(0);
+  const cur = docs.find((x) => x.id === id);
+  // Translate by itself: a moment after you stop typing, and whenever the language changes.
+  const trKey = cur ? `${cur.lang ?? "es"}|${cur.notes}|${cur.lines.map((l) => `${l.description}\u0001${l.tr?.[cur.lang ?? "es"] ?? ""}`).join("\u0002")}` : "";
+  useEffect(() => {
+    if (!ready || !cur || (cur.lang ?? "es") === "es" || pendingCount(cur) === 0) return;
+    setTrState("working");
+    const t = setTimeout(async () => {
+      const err = await ensureTranslations(id);
+      setTrState(err ?? "done");
+    }, 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, id, trKey, trTick]);
   if (!ready) return null;
   const d = docs.find((x) => x.id === id);
   if (!d) return <div className="empty">Documento no encontrado. <Link href="/"><u>Inicio</u></Link></div>;
@@ -163,7 +180,7 @@ export default function Documento() {
       <div className="card stack">
         <div>
           <strong>Idioma del documento</strong>
-          <div className="muted">La app sigue en español. Esto cambia solo lo que ve tu cliente: el PDF, la vista previa, el mensaje que le envías, los recordatorios de pago y la página donde acepta el presupuesto.</div>
+          <div className="muted">La app sigue en español. Escribe solo en castellano: los conceptos y las notas se traducen solos al idioma que elijas. Cambia lo que ve tu cliente: el PDF, la vista previa, el mensaje que le envías, los recordatorios de pago y la página donde acepta el presupuesto.</div>
         </div>
         <div className="chips" role="radiogroup" aria-label="Idioma del documento">
           {LANGS.map((x) => (
@@ -172,16 +189,18 @@ export default function Documento() {
           ))}
         </div>
         {L !== "es" && (
-          <div className="note">
-            {missing.lines || missing.notes ? (
+          <div className="note" role="status">
+            {typeof trState === "string" && trState !== "idle" && trState !== "working" && trState !== "done" ? (
               <>
-                <strong>Faltan traducciones al {info.name.toLowerCase()}:</strong>{" "}
-                {missing.lines ? `${missing.lines} ${missing.lines === 1 ? "concepto" : "conceptos"}` : ""}
-                {missing.lines && missing.notes ? " y " : ""}
-                {missing.notes ? "las notas" : ""}. Lo que no traduzcas se verá en español. Escribe cada traducción bajo el concepto; si el servicio está en tu catálogo con su traducción, se rellena solo.
+                {TR_ERROR_TEXT[trState]}{" "}
+                {trState !== "not_configured" && trState !== "key" && <button type="button" className="btn sm" onClick={() => setTrTick((x) => x + 1)}>Reintentar</button>}
               </>
+            ) : pendingCount(d) > 0 || trState === "working" ? (
+              <>Traduciendo al {info.name.toLowerCase()}…</>
+            ) : missing.lines || missing.notes ? (
+              <>Faltan traducciones al {info.name.toLowerCase()}: escríbelas bajo el concepto o las notas. Lo que quede vacío se verá en español.</>
             ) : (
-              <>Todo el documento está traducido al {info.name.toLowerCase()}.</>
+              <>Traducido al {info.name.toLowerCase()}. Es automático: revisa el texto bajo cada concepto y, si lo corriges, se respeta tu versión.</>
             )}
           </div>
         )}
@@ -215,11 +234,11 @@ export default function Documento() {
                   </div>
                 );
               })()}
-              {L !== "es" && (
+              {L !== "es" && l.description.trim() && (
                 <div style={{ marginTop: 8 }}>
-                  <label>{`En ${info.native}`}</label>
-                  <input value={l.tr?.[L] ?? ""} placeholder={`Descripción en ${info.native}`} lang={L}
-                    onChange={(e) => setLine(l.id, { tr: { ...(l.tr ?? {}), [L]: e.target.value } })} />
+                  <label>{`En ${info.native}`} <span className="muted" style={{ fontWeight: 400 }}>{l.trSrc?.[L] !== undefined ? "· automática, puedes corregirla" : l.tr?.[L]?.trim() ? "· escrita por ti" : ""}</span></label>
+                  <input value={l.tr?.[L] ?? ""} placeholder={trState === "working" ? "Traduciendo…" : `Traducción al ${info.name.toLowerCase()}`} lang={L}
+                    onChange={(e) => { const rest = { ...(l.trSrc ?? {}) }; delete rest[L]; setLine(l.id, { tr: { ...(l.tr ?? {}), [L]: e.target.value }, trSrc: rest }); }} />
                 </div>
               )}
             </div>
@@ -252,11 +271,11 @@ export default function Documento() {
       <div className="card">
         <label>Notas / condiciones</label>
         <textarea value={d.notes} placeholder="Validez del presupuesto, forma de pago, garantía…" onChange={(e) => updateDoc(d.id, { notes: e.target.value })} />
-        {L !== "es" && (
+        {L !== "es" && d.notes.trim() && (
           <div style={{ marginTop: ".6rem" }}>
-            <label>{`Notas en ${info.native}`}</label>
-            <textarea value={d.notesTr?.[L] ?? ""} lang={L} placeholder={`Traducción de las notas al ${info.name.toLowerCase()}`}
-              onChange={(e) => updateDoc(d.id, { notesTr: { ...(d.notesTr ?? {}), [L]: e.target.value } })} />
+            <label>{`Notas en ${info.native}`} <span className="muted" style={{ fontWeight: 400 }}>{d.notesTrSrc?.[L] !== undefined ? "· automática, puedes corregirla" : d.notesTr?.[L]?.trim() ? "· escrita por ti" : ""}</span></label>
+            <textarea value={d.notesTr?.[L] ?? ""} lang={L} placeholder={trState === "working" ? "Traduciendo…" : `Traducción de las notas al ${info.name.toLowerCase()}`}
+              onChange={(e) => { const rest = { ...(d.notesTrSrc ?? {}) }; delete rest[L]; updateDoc(d.id, { notesTr: { ...(d.notesTr ?? {}), [L]: e.target.value }, notesTrSrc: rest }); }} />
           </div>
         )}
       </div>
