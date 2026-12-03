@@ -29,7 +29,7 @@ type Words = {
   subtotal: string; vatOn: (rate: string, base: string) => string; irpf: (p: string) => string;
   total: string; totalToPay: string;
   payment: string; bankTransferTo: string; bankTransfer: string; bizumTo: string; payRef: (n: string) => string; dueShort: string;
-  validity: string; acceptedBy: string; acceptOnline: string; pageOf: (p: number, n: number) => string; services: string;
+  validity: (days: number) => string; acceptedBy: string; acceptOnline: string; pageOf: (p: number, n: number) => string; services: string;
   // deposits and partial payments
   depositLabel: string; depositLine: (amount: string, pct: string) => string; depositHow: string; balanceAfterDeposit: string;
   payKind: { deposit: string; partial: string; final: string; refund: string }; methods: Record<"transfer" | "bizum" | "cash" | "card" | "other", string>;
@@ -37,7 +37,7 @@ type Words = {
   depositMsg: (amount: string, pct: string) => string; partialMsg: (paid: string, balance: string) => string; paidMsg: string;
   // messages
   greeting: (name: string) => string;
-  sendQuote: (n: string, company: string, total: string) => string;
+  sendQuote: (n: string, company: string) => string;
   sendInvoice: (n: string, company: string, total: string) => string;
   acceptHere: (url: string) => string;
   mailSubject: (kind: "quote" | "invoice", n: string, company: string) => string;
@@ -59,7 +59,7 @@ export const WORDS: Record<Lang, Words> = {
     total: "TOTAL", totalToPay: "TOTAL A PAGAR",
     payment: "Forma de pago", bankTransferTo: "Transferencia bancaria a", bankTransfer: "Transferencia bancaria", bizumTo: "Bizum al",
     payRef: (n) => `Indica el número de factura ${n} en el concepto.`, dueShort: "Vence",
-    validity: "Presupuesto válido 30 días desde su fecha.", acceptedBy: "Aceptado por el cliente · firma y fecha", acceptOnline: "Acepta este presupuesto online:",
+    validity: (n) => `Presupuesto válido ${n} ${n === 1 ? "día" : "días"} desde su fecha.`, acceptedBy: "Aceptado por el cliente · firma y fecha", acceptOnline: "Acepta este presupuesto online:",
     pageOf: (p, n) => `Página ${p} de ${n}`, services: "FONTANERÍA · CLIMA · ELECTRICIDAD · FOTOVOLTAICA",
     depositLabel: "Anticipo solicitado", depositLine: (a, p) => `${a}${p ? ` (${p} % del total)` : ""}`,
     depositHow: "Se abona a cuenta del importe total. El resto se abona según las condiciones de este presupuesto.", balanceAfterDeposit: "Resto tras el anticipo",
@@ -69,7 +69,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `Para reservar el trabajo solicitamos un anticipo de ${a}${p ? ` (${p} %)` : ""}.`,
     partialMsg: (paid, bal) => `Ya hemos recibido ${paid} a cuenta; queda pendiente ${bal}.`, paidMsg: "Hemos recibido el pago completo. ¡Gracias!",
     greeting: (n) => `Hola${n ? " " + n : ""},`,
-    sendQuote: (n, c, t) => `te envío el presupuesto ${n} de ${c} por importe de ${t}.`,
+    sendQuote: (n, c) => `te envío el presupuesto ${n} de ${c}.`,
     sendInvoice: (n, c, t) => `te envío la factura ${n} de ${c} por importe de ${t}.`,
     acceptHere: (u) => `Puedes revisarlo y aceptarlo aquí: ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Presupuesto" : "Factura"} ${n} – ${c}`,
@@ -95,7 +95,7 @@ export const WORDS: Record<Lang, Words> = {
     total: "TOTAL", totalToPay: "TOTAL DUE",
     payment: "Payment details", bankTransferTo: "Bank transfer to", bankTransfer: "Bank transfer", bizumTo: "Bizum to",
     payRef: (n) => `Please quote invoice number ${n} as the payment reference.`, dueShort: "Due",
-    validity: "This quote is valid for 30 days from its date.", acceptedBy: "Accepted by the customer · signature and date", acceptOnline: "Accept this quote online:",
+    validity: (n) => `This quote is valid for ${n} ${n === 1 ? "day" : "days"} from its date.`, acceptedBy: "Accepted by the customer · signature and date", acceptOnline: "Accept this quote online:",
     pageOf: (p, n) => `Page ${p} of ${n}`, services: "PLUMBING · CLIMATE CONTROL · ELECTRICAL · PHOTOVOLTAICS",
     depositLabel: "Deposit requested", depositLine: (a, p) => `${a}${p ? ` (${p}% of the total)` : ""}`,
     depositHow: "Paid on account towards the total. The balance is payable as set out in this quote.", balanceAfterDeposit: "Balance after the deposit",
@@ -105,7 +105,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `To secure the work we ask for a deposit of ${a}${p ? ` (${p}%)` : ""}.`,
     partialMsg: (paid, bal) => `We have received ${paid} on account; ${bal} remains outstanding.`, paidMsg: "We have received your payment in full. Thank you!",
     greeting: (n) => `Hello${n ? " " + n : ""},`,
-    sendQuote: (n, c, t) => `please find quote ${n} from ${c} for ${t}.`,
+    sendQuote: (n, c) => `please find quote ${n} from ${c}.`,
     sendInvoice: (n, c, t) => `please find invoice ${n} from ${c} for ${t}.`,
     acceptHere: (u) => `You can review and accept it here: ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Quote" : "Invoice"} ${n} – ${c}`,
@@ -131,7 +131,7 @@ export const WORDS: Record<Lang, Words> = {
     total: "GESAMT", totalToPay: "ZU ZAHLEN",
     payment: "Zahlungsinformationen", bankTransferTo: "Banküberweisung an", bankTransfer: "Banküberweisung", bizumTo: "Bizum an",
     payRef: (n) => `Bitte geben Sie die Rechnungsnummer ${n} als Verwendungszweck an.`, dueShort: "Fällig",
-    validity: "Dieses Angebot ist 30 Tage ab Datum gültig.", acceptedBy: "Vom Kunden angenommen · Unterschrift und Datum", acceptOnline: "Dieses Angebot online annehmen:",
+    validity: (n) => `Dieses Angebot ist ${n} ${n === 1 ? "Tag" : "Tage"} ab Datum gültig.`, acceptedBy: "Vom Kunden angenommen · Unterschrift und Datum", acceptOnline: "Dieses Angebot online annehmen:",
     pageOf: (p, n) => `Seite ${p} von ${n}`, services: "SANITÄR · KLIMA · ELEKTRIK · PHOTOVOLTAIK",
     depositLabel: "Angeforderte Anzahlung", depositLine: (a, p) => `${a}${p ? ` (${p} % der Gesamtsumme)` : ""}`,
     depositHow: "Wird auf den Gesamtbetrag angerechnet. Der Restbetrag ist gemäß den Bedingungen dieses Angebots zu zahlen.", balanceAfterDeposit: "Restbetrag nach der Anzahlung",
@@ -141,7 +141,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `Zur Reservierung der Arbeiten bitten wir um eine Anzahlung von ${a}${p ? ` (${p} %)` : ""}.`,
     partialMsg: (paid, bal) => `Wir haben ${paid} als Anzahlung erhalten; offen sind noch ${bal}.`, paidMsg: "Wir haben Ihre Zahlung vollständig erhalten. Vielen Dank!",
     greeting: (n) => `Guten Tag${n ? " " + n : ""},`,
-    sendQuote: (n, c, t) => `anbei das Angebot ${n} von ${c} über ${t}.`,
+    sendQuote: (n, c) => `anbei das Angebot ${n} von ${c}.`,
     sendInvoice: (n, c, t) => `anbei die Rechnung ${n} von ${c} über ${t}.`,
     acceptHere: (u) => `Sie können es hier prüfen und annehmen: ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Angebot" : "Rechnung"} ${n} – ${c}`,
@@ -167,7 +167,7 @@ export const WORDS: Record<Lang, Words> = {
     total: "TOTAL", totalToPay: "TOTAL À PAYER",
     payment: "Mode de paiement", bankTransferTo: "Virement bancaire à", bankTransfer: "Virement bancaire", bizumTo: "Bizum au",
     payRef: (n) => `Veuillez indiquer le numéro de facture ${n} comme référence.`, dueShort: "Échéance",
-    validity: "Ce devis est valable 30 jours à compter de sa date.", acceptedBy: "Accepté par le client · signature et date", acceptOnline: "Acceptez ce devis en ligne :",
+    validity: (n) => `Ce devis est valable ${n} ${n === 1 ? "jour" : "jours"} à compter de sa date.`, acceptedBy: "Accepté par le client · signature et date", acceptOnline: "Acceptez ce devis en ligne :",
     pageOf: (p, n) => `Page ${p} sur ${n}`, services: "PLOMBERIE · CLIMATISATION · ÉLECTRICITÉ · PHOTOVOLTAÏQUE",
     depositLabel: "Acompte demandé", depositLine: (a, p) => `${a}${p ? ` (${p} % du total)` : ""}`,
     depositHow: "Versé à valoir sur le montant total. Le solde est réglé selon les conditions de ce devis.", balanceAfterDeposit: "Solde après l'acompte",
@@ -177,7 +177,7 @@ export const WORDS: Record<Lang, Words> = {
     depositMsg: (a, p) => `Pour réserver les travaux, nous demandons un acompte de ${a}${p ? ` (${p} %)` : ""}.`,
     partialMsg: (paid, bal) => `Nous avons bien reçu ${paid} à valoir ; il reste ${bal} à régler.`, paidMsg: "Nous avons bien reçu votre paiement intégral. Merci !",
     greeting: (n) => `Bonjour${n ? " " + n : ""},`,
-    sendQuote: (n, c, t) => `veuillez trouver le devis ${n} de ${c} d'un montant de ${t}.`,
+    sendQuote: (n, c) => `veuillez trouver le devis ${n} de ${c}.`,
     sendInvoice: (n, c, t) => `veuillez trouver la facture ${n} de ${c} d'un montant de ${t}.`,
     acceptHere: (u) => `Vous pouvez le consulter et l'accepter ici : ${u}`,
     mailSubject: (k, n, c) => `${k === "quote" ? "Devis" : "Facture"} ${n} – ${c}`,

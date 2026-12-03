@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase, syncEnabled } from "@/lib/supabase";
-import { addDays, totals } from "@/lib/format";
+import { addDays, totals, validDaysOf } from "@/lib/format";
 import { dateL, dateTimeL, langOf, lineText, moneyL, notesText, numL, words, type Lang } from "@/lib/i18n";
 import type { Deposit, Line, Payment } from "@/lib/types";
 import { depositAmount, depositPct, paidOf } from "@/lib/payments";
 import { Logo } from "@/components/Logo";
 
 type Quote = {
-  number: string; date: string; status: string; lines: Omit<Line, "id">[]; irpf: number; notes: string; notes_tr?: Partial<Record<Lang, string>> | null; lang?: string; client_name: string | null;
+  number: string; date: string; valid_days?: number | null; status: string; lines: Omit<Line, "id">[]; irpf: number; notes: string; notes_tr?: Partial<Record<Lang, string>> | null; lang?: string; client_name: string | null;
   deposit?: Deposit | null; payments?: Payment[] | null;
   response: null | { decision: "accepted" | "rejected"; name: string; comment: string; at: string };
   company: { name?: string; nif?: string; address?: string; phone?: string; email?: string; iban?: string; bizum?: string };
@@ -77,7 +77,7 @@ export default function Aceptar() {
 
       <div>
         <h1>{w.quote} {q.number}</h1>
-        <div className="muted">{q.client_name ? `${w.customerFor} ${q.client_name} · ` : ""}{dateL(L, q.date)} · {w.validUntil.toLowerCase()} {dateL(L, addDays(q.date, 30))}</div>
+        <div className="muted">{q.client_name ? `${w.customerFor} ${q.client_name} · ` : ""}{dateL(L, q.date)} · {w.validUntil.toLowerCase()} {dateL(L, addDays(q.date, validDaysOf({ validDays: q.valid_days ?? undefined })))}</div>
       </div>
 
       <div className="card">

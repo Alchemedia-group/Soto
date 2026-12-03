@@ -1,6 +1,6 @@
 import type { jsPDF } from "jspdf";
 import type { Client, Doc, Settings } from "./types";
-import { addDays, totals } from "./format";
+import { addDays, totals, validDaysOf } from "./format";
 import { balanceOf, depositAmount, depositPct, isFullyPaid, paidOf, payRows } from "./payments";
 import { dateL, docFileLabel, langOf, lineText, moneyL, notesText, numL, words } from "./i18n";
 
@@ -89,7 +89,7 @@ export async function makePdf(d: Doc, client: Client | undefined, s: Settings, l
   text(client?.name ?? "—", M + 4, y + 10.5, { bold: true, size: 11 });
   cl.forEach((l, i) => text(l, M + 4, y + 15.2 + i * 4.1, { size: 8.8, color: MUTED }));
   label(w.date, M + 124, y + 5.5); text(fmtDate(d.date), M + 124, y + 10.3);
-  label(isInvoice ? w.dueDate : w.validUntil, M + 124, y + 16.5); text(fmtDate(isInvoice ? d.dueDate : addDays(d.date, 30)), M + 124, y + 21.3);
+  label(isInvoice ? w.dueDate : w.validUntil, M + 124, y + 16.5); text(fmtDate(isInvoice ? d.dueDate : addDays(d.date, validDaysOf(d))), M + 124, y + 21.3);
   y += bh + 8;
 
   /* ---- lines table ---- */
@@ -190,7 +190,7 @@ export async function makePdf(d: Doc, client: Client | undefined, s: Settings, l
     }
     if (y + 34 > H - 22) { doc.addPage(); y = M; }
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.8);
-    const note = doc.splitTextToSize(w.validity, 90) as string[];
+    const note = doc.splitTextToSize(w.validity(validDaysOf(d)), 90) as string[];
     note.forEach((l, i) => text(l, M, y + 24 + i * 4.2, { size: 8.8, color: MUTED }));
     stroke(INK, 0.3); doc.line(W - M - 70, y + 22, W - M, y + 22);
     label(w.acceptedBy, W - M - 70, y + 26.5);

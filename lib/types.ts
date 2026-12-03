@@ -98,6 +98,8 @@ export type Doc = {
   /** Deposit requested (quotes) and money received so far (quotes and invoices). The invoice inherits both. */
   deposit?: Deposit;
   payments?: Payment[];
+  /** Quotes: how many days the quote stays valid from its date. Missing = 30. */
+  validDays?: number;
   fromQuoteId?: string;
   lastReminder?: string; // yyyy-mm-dd of the last payment reminder sent
   /** Set when an invoice is cancelled. If `released`, `number` is "" and the old number is free for the next invoice. */
@@ -122,6 +124,8 @@ export type Settings = {
   quotePrefix: string;
   invoicePrefix: string;
   paymentDays: number;
+  /** Default validity of a new quote, in days (each quote can change it). */
+  quoteValidDays: number;
   footer: string;
 };
 
@@ -138,6 +142,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quotePrefix: "P",
   invoicePrefix: "F",
   paymentDays: 30,
+  quoteValidDays: 30,
   footer: "",
 };
 

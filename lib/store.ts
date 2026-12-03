@@ -355,6 +355,7 @@ export function createDoc(
       ? opts.lines.map((l) => ({ ...l, id: uid(), vat: l.vat ?? settings.defaultVat }))
       : [blankLine()],
     irpf: settings.defaultIrpf,
+    ...(type === "quote" ? { validDays: settings.quoteValidDays || 30 } : {}),
     status: "draft",
     notes: opts.notes ?? "",
     lang: opts.lang ?? get().clients.find((c) => c.id === opts.clientId)?.lang,

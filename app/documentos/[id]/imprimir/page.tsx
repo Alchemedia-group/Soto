@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { addDays, docNumber, totals } from "@/lib/format";
+import { addDays, docNumber, totals, validDaysOf } from "@/lib/format";
 import { dateL, langOf, lineText, moneyL, notesText, numL, words } from "@/lib/i18n";
 import { shareMessage } from "@/lib/messages";
 import { quoteLink } from "@/lib/share";
@@ -63,7 +63,7 @@ export default function Imprimir() {
             {isInvoice ? (
               <><div className="lbl" style={{ marginTop: ".5rem" }}>{w.dueDate}</div><div>{fmtDate(d.dueDate)}</div></>
             ) : (
-              <><div className="lbl" style={{ marginTop: ".5rem" }}>{w.validUntil}</div><div>{fmtDate(addDays(d.date, 30))}</div></>
+              <><div className="lbl" style={{ marginTop: ".5rem" }}>{w.validUntil}</div><div>{fmtDate(addDays(d.date, validDaysOf(d)))}</div></>
             )}
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function Imprimir() {
           )}
           <div className="row" style={{ gap: "1.5rem", marginTop: "1.5rem", alignItems: "flex-end", flexWrap: "wrap" }}>
             <div className="grow" style={{ minWidth: 200, fontSize: ".85em" }}>
-              {w.validity}
+              {w.validity(validDaysOf(d))}
             </div>
             <div style={{ width: 260 }}>
               <div className="sign" />

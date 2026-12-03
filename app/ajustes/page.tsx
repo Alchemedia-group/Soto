@@ -67,6 +67,7 @@ export default function Ajustes() {
           <div><label>IVA por defecto %</label><NumInput value={s.defaultVat} onChange={(n) => updateSettings({ defaultVat: n })} /></div>
           <div><label>IRPF por defecto %</label><NumInput value={s.defaultIrpf} onChange={(n) => updateSettings({ defaultIrpf: n })} /></div>
           <div><label>Plazo de pago (días)</label><NumInput value={s.paymentDays} onChange={(n) => updateSettings({ paymentDays: n })} /></div>
+          <div><label>Validez de los presupuestos (días)</label><NumInput value={s.quoteValidDays} onChange={(n) => updateSettings({ quoteValidDays: n })} /></div>
           <div><label>Prefijo presupuestos</label><input value={s.quotePrefix} onChange={txt("quotePrefix")} /></div>
           <div><label>Prefijo facturas</label><input value={s.invoicePrefix} onChange={txt("invoicePrefix")} /></div>
         </div>

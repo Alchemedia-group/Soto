@@ -55,3 +55,6 @@ export function phoneForWhatsApp(phone: string) {
 /** What to show as a document's number (cancelled invoices that freed their number have none). */
 export const docNumber = (d: Pick<Doc, "number" | "cancelled">) =>
   d.number || (d.cancelled ? `Anulada (antes ${d.cancelled.formerNumber})` : "Sin número");
+
+/** Days a quote stays valid (30 unless changed). */
+export const validDaysOf = (d: { validDays?: number }) => Math.max(1, Math.round(d.validDays ?? 30)) || 30;

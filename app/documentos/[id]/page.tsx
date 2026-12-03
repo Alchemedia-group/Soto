@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { addClient, payRemaining, blankLine, bumpCatalogUse, cancelInvoice, deleteDoc, findCatalogByName, quoteToInvoice, saveLineToCatalog, updateDoc, useStore } from "@/lib/store";
-import { docNumber, fmtDate, money, phoneForWhatsApp, totals } from "@/lib/format";
+import { addDays, docNumber, fmtDate, money, phoneForWhatsApp, totals, validDaysOf } from "@/lib/format";
 import { DOC_LABEL, STATUSES_BY_TYPE, STATUS_LABEL, type Line } from "@/lib/types";
 import { NumInput } from "@/components/NumInput";
 import { StatusBadge, isOverdue } from "@/components/DocBits";
@@ -152,6 +152,11 @@ export default function Documento() {
         <div className="grid g2">
           <div><label>Fecha</label><input type="date" value={d.date} onChange={(e) => updateDoc(d.id, { date: e.target.value })} /></div>
           {d.type === "invoice" && <div><label>Vencimiento</label><input type="date" value={d.dueDate} onChange={(e) => updateDoc(d.id, { dueDate: e.target.value })} /></div>}
+          {d.type === "quote" && (
+            <div><label>Validez (días)</label>
+              <NumInput value={d.validDays ?? 30} onChange={(n) => updateDoc(d.id, { validDays: n })} />
+              <div className="muted" style={{ fontSize: ".8rem", marginTop: 4 }}>Válido hasta {fmtDate(addDays(d.date, validDaysOf(d)))}</div></div>
+          )}
         </div>
       </div>
 
